@@ -1,0 +1,17 @@
+venv/
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+.env
+db.sqlite3
+.git/
+.gitignore
+README.md
+API_DOCUMENTATION.md.venv/
+media/
+staticfiles/
+tests/__pycache__/
+*.sqlite3

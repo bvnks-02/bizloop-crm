@@ -1,0 +1,152 @@
+from decimal import Decimal
+
+from rest_framework import serializers
+
+from core.serializers import UserMiniSerializer
+
+from .models import Budget, Category, Commission, MoneyAccount, RecurringExpense, Transaction
+
+
+class MoneyAccountSerializer(serializers.ModelSerializer):
+    balance = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True, default=None)
+
+    class Meta:
+        model = MoneyAccount
+        fields = ['id', 'name', 'kind', 'opening_balance', 'is_active', 'notes', 'balance', 'created_at']
+
+
+class CategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Category
+        fields = ['id', 'name', 'kind', 'is_acquisition', 'is_active']
+
+
+class TransactionSerializer(serializers.ModelSerializer):
+    money_account_name = serializers.CharField(source='money_account.name', read_only=True)
+    category_name = serializers.CharField(source='category.name', read_only=True, default=None)
+    project_name = serializers.CharField(source='project.name', read_only=True, default=None)
+    campaign_name = serializers.CharField(source='campaign.name', read_only=True, default=None)
+    created_by = UserMiniSerializer(read_only=True)
+    signed_amount = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    source = serializers.SerializerMethodField()
+
+    MANUAL_KINDS = ['INCOME', 'EXPENSE', 'CAPITAL_IN', 'CAPITAL_OUT']
+
+    class Meta:
+        model = Transaction
+        fields = ['id', 'kind', 'amount', 'signed_amount', 'date', 'money_account', 'money_account_name', 'category',
+                  'category_name', 'branch', 'project', 'project_name', 'campaign', 'campaign_name', 'partner',
+                  'description', 'receipt', 'voided', 'void_reason', 'voice_transcript', 'source', 'payment',
+                  'commission', 'created_by', 'created_at']
+        read_only_fields = ['voided', 'void_reason', 'payment', 'commission', 'created_at']
+
+    def to_representation(self, obj):
+        data = super().to_representation(obj)
+        data['receipt'] = f'/finance/transactions/{obj.pk}/receipt/' if obj.receipt else None
+        return data
+
+    def get_source(self, obj):
+        if obj.payment_id:
+            return 'payment'
+        if obj.commission_id:
+            return 'commission'
+        if obj.recurring_id:
+            return 'recurring'
+        if obj.transfer_pair_id:
+            return 'transfer'
+        return 'manual'
+
+    def validate_kind(self, value):
+        if value not in self.MANUAL_KINDS:
+            raise serializers.ValidationError('Use the transfer endpoint for transfers.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance is not None:
+            if self.instance.voided:
+                raise serializers.ValidationError('A void transaction cannot be edited.')
+            if self.instance.payment_id or self.instance.commission_id or self.instance.transfer_pair_id:
+                locked = {'amount', 'kind', 'money_account', 'date'} & set(attrs)
+                if locked:
+                    raise serializers.ValidationError(
+                        'This entry was created automatically; change its source (payment, commission or '
+                        'transfer) instead.')
+        kind = attrs.get('kind', getattr(self.instance, 'kind', None))
+        cat = attrs.get('category', getattr(self.instance, 'category', None))
+        if cat and kind in ('INCOME', 'EXPENSE') and cat.kind != kind:
+            raise serializers.ValidationError({'category': f'Pick a {kind.lower()} category.'})
+        if kind == 'EXPENSE' and not cat:
+            raise serializers.ValidationError({'category': 'Expenses need a category.'})
+        receipt = attrs.get('receipt')
+        if receipt:
+            name = receipt.name.lower()
+            if not name.endswith(('.jpg', '.jpeg', '.png', '.webp', '.pdf', '.heic')):
+                raise serializers.ValidationError({'receipt': 'Upload an image or a PDF.'})
+            if receipt.size > 8 * 1024 * 1024:
+                raise serializers.ValidationError({'receipt': 'Receipts must be under 8 MB.'})
+        return attrs
+
+
+class TransferSerializer(serializers.Serializer):
+    from_account = serializers.PrimaryKeyRelatedField(queryset=MoneyAccount.objects.filter(is_active=True))
+    to_account = serializers.PrimaryKeyRelatedField(queryset=MoneyAccount.objects.filter(is_active=True))
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal('0.01'))
+    date = serializers.DateField()
+    description = serializers.CharField(max_length=255, required=False, allow_blank=True)
+
+
+class RecurringExpenseSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    money_account_name = serializers.CharField(source='money_account.name', read_only=True)
+
+    class Meta:
+        model = RecurringExpense
+        fields = ['id', 'name', 'amount', 'category', 'category_name', 'money_account', 'money_account_name', 'branch',
+                  'frequency', 'next_date', 'is_active']
+
+    def validate_category(self, value):
+        if value.kind != Category.Kind.EXPENSE:
+            raise serializers.ValidationError('Pick an expense category.')
+        return value
+
+
+class BudgetSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+
+    class Meta:
+        model = Budget
+        fields = ['id', 'category', 'category_name', 'monthly_limit', 'alert_percent']
+
+
+class CommissionSerializer(serializers.ModelSerializer):
+    contributor_detail = UserMiniSerializer(source='contributor', read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    estimated_amount = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Commission
+        fields = ['id', 'project', 'project_name', 'contributor', 'contributor_detail', 'role_description', 'basis',
+                  'rate', 'fixed_amount', 'amount', 'estimated_amount', 'status', 'paid_at', 'notes', 'created_at']
+        read_only_fields = ['amount', 'paid_at', 'created_at']
+
+    def get_estimated_amount(self, obj):
+        if obj.status == Commission.Status.PAID:
+            return str(obj.amount)
+        from .services import compute_commission_amount
+        return str(compute_commission_amount(obj))
+
+    def validate_status(self, value):
+        if value == Commission.Status.PAID:
+            raise serializers.ValidationError('Use the pay action to pay a commission.')
+        if self.instance and self.instance.status == Commission.Status.PAID:
+            raise serializers.ValidationError('A paid commission cannot change status.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance and self.instance.status == Commission.Status.PAID:
+            raise serializers.ValidationError('A paid commission cannot be edited.')
+        basis = attrs.get('basis', getattr(self.instance, 'basis', None))
+        rate = attrs.get('rate', getattr(self.instance, 'rate', 0))
+        if basis != Commission.Basis.FIXED and not (0 < rate <= 100):
+            raise serializers.ValidationError({'rate': 'Enter a percentage between 0 and 100.'})
+        return attrs

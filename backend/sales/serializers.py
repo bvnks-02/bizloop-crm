@@ -1,0 +1,202 @@
+from decimal import Decimal
+
+from django.db import transaction
+from rest_framework import serializers
+
+from core.serializers import UserMiniSerializer
+
+from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, QuoteLine, Service
+
+
+class CampaignSerializer(serializers.ModelSerializer):
+    leads_count = serializers.IntegerField(read_only=True, default=0)
+    won_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = Campaign
+        fields = ['id', 'name', 'channel', 'description', 'start_date', 'end_date', 'is_active', 'created_at',
+                  'leads_count', 'won_count']
+
+
+class ServiceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = Service
+        fields = ['id', 'name', 'branch', 'description', 'unit_price', 'unit', 'is_active']
+
+
+class LeadSerializer(serializers.ModelSerializer):
+    owner_detail = UserMiniSerializer(source='owner', read_only=True)
+    campaign_name = serializers.CharField(source='campaign.name', read_only=True, default=None)
+    interest_name = serializers.CharField(source='interest.name', read_only=True, default=None)
+    deal_id = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Lead
+        fields = ['id', 'name', 'company', 'phone', 'email', 'handle', 'source', 'campaign', 'campaign_name',
+                  'interest', 'interest_name', 'branch', 'status', 'owner', 'owner_detail', 'notes',
+                  'disqualify_reason', 'next_follow_up', 'contact', 'account', 'deal_id', 'created_at',
+                  'updated_at']
+        read_only_fields = ['contact', 'account', 'created_at', 'updated_at']
+        extra_kwargs = {'owner': {'required': False}}
+
+    def get_deal_id(self, obj):
+        deals = getattr(obj, '_prefetched_objects_cache', {}).get('deals')
+        if deals is not None:
+            return deals[0].id if deals else None
+        return obj.deals.values_list('id', flat=True).first()
+
+    def validate(self, attrs):
+        if not any(attrs.get(f, getattr(self.instance, f, '')) for f in ('phone', 'email', 'handle')):
+            raise serializers.ValidationError('Add a phone, email or social handle so the lead can be contacted.')
+        return attrs
+
+
+class LeadConvertSerializer(serializers.Serializer):
+    deal_title = serializers.CharField(max_length=200, required=False)
+    value = serializers.DecimalField(max_digits=14, decimal_places=2, required=False)
+    account_id = serializers.IntegerField(required=False)
+    expected_close = serializers.DateField(required=False)
+
+
+class DealSerializer(serializers.ModelSerializer):
+    owner_detail = UserMiniSerializer(source='owner', read_only=True)
+    account_name = serializers.CharField(source='account.name', read_only=True, default=None)
+    contact_name = serializers.SerializerMethodField()
+    campaign_name = serializers.CharField(source='campaign.name', read_only=True, default=None)
+    probability = serializers.IntegerField(read_only=True)
+    project_id = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Deal
+        fields = ['id', 'title', 'account', 'account_name', 'contact', 'contact_name', 'lead', 'campaign',
+                  'campaign_name', 'source', 'branch', 'owner', 'owner_detail', 'value', 'stage', 'position',
+                  'probability', 'expected_close', 'lost_reason', 'notes', 'closed_at', 'project_id',
+                  'created_at', 'updated_at']
+        read_only_fields = ['closed_at', 'created_at', 'updated_at']
+        extra_kwargs = {'owner': {'required': False}}
+
+    def get_contact_name(self, obj):
+        return str(obj.contact) if obj.contact_id else None
+
+    def get_project_id(self, obj):
+        try:
+            return obj.project.id
+        except Exception:
+            return None
+
+    def validate(self, attrs):
+        stage = attrs.get('stage', getattr(self.instance, 'stage', None))
+        reason = attrs.get('lost_reason', getattr(self.instance, 'lost_reason', ''))
+        if stage == Deal.Stage.LOST and not reason:
+            raise serializers.ValidationError({'lost_reason': 'Say why the deal was lost.'})
+        return attrs
+
+
+class LineSerializer(serializers.Serializer):
+    id = serializers.IntegerField(required=False)
+    service = serializers.PrimaryKeyRelatedField(queryset=Service.objects.all(), required=False, allow_null=True)
+    description = serializers.CharField(max_length=255)
+    quantity = serializers.DecimalField(max_digits=10, decimal_places=2, min_value=Decimal('0.01'))
+    unit_price = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal('0'))
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+
+
+class DocumentSerializer(serializers.ModelSerializer):
+    lines = LineSerializer(many=True)
+    account_name = serializers.CharField(source='account.name', read_only=True)
+    contact_name = serializers.SerializerMethodField()
+    line_model = None
+
+    def get_contact_name(self, obj):
+        return str(obj.contact) if obj.contact_id else None
+
+    def validate_lines(self, lines):
+        if not lines:
+            raise serializers.ValidationError('Add at least one line.')
+        return lines
+
+    def _save_lines(self, doc, lines):
+        fk = self.Meta.model._meta.model_name
+        doc.lines.all().delete()
+        self.line_model.objects.bulk_create([
+            self.line_model(**{fk: doc}, position=i, service=l.get('service'), description=l['description'],
+                            quantity=l['quantity'], unit_price=l['unit_price'])
+            for i, l in enumerate(lines)])
+        doc.recalculate()
+
+    @transaction.atomic
+    def create(self, validated):
+        lines = validated.pop('lines')
+        doc = self.Meta.model.objects.create(**validated)
+        self._save_lines(doc, lines)
+        return doc
+
+    @transaction.atomic
+    def update(self, instance, validated):
+        lines = validated.pop('lines', None)
+        for k, v in validated.items():
+            setattr(instance, k, v)
+        instance.save()
+        if lines is not None:
+            self._save_lines(instance, lines)
+        else:
+            instance.recalculate()
+        return instance
+
+
+class QuoteSerializer(DocumentSerializer):
+    line_model = QuoteLine
+
+    class Meta:
+        model = Quote
+        fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'status',
+                  'issue_date', 'valid_until', 'discount', 'tax_rate', 'notes', 'subtotal', 'total', 'lines',
+                  'created_at']
+        read_only_fields = ['number', 'subtotal', 'total', 'created_at']
+
+
+class PaymentSerializer(serializers.ModelSerializer):
+    invoice_number = serializers.CharField(source='invoice.number', read_only=True)
+    money_account_name = serializers.CharField(source='money_account.name', read_only=True)
+
+    class Meta:
+        model = Payment
+        fields = ['id', 'invoice', 'invoice_number', 'amount', 'date', 'method', 'money_account',
+                  'money_account_name', 'reference', 'voided', 'void_reason', 'created_at']
+        read_only_fields = ['voided', 'void_reason', 'created_at']
+
+    def validate(self, attrs):
+        invoice = attrs['invoice']
+        if invoice.status == Invoice.Status.VOID:
+            raise serializers.ValidationError('Cannot record a payment on a void invoice.')
+        if invoice.status == Invoice.Status.DRAFT:
+            raise serializers.ValidationError('Issue the invoice before recording a payment.')
+        if attrs['amount'] > invoice.balance_due:
+            raise serializers.ValidationError({'amount': f'More than the balance due ({invoice.balance_due} DA).'})
+        return attrs
+
+
+class InvoiceSerializer(DocumentSerializer):
+    line_model = InvoiceLine
+    payments = PaymentSerializer(many=True, read_only=True)
+    balance_due = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    project_name = serializers.CharField(source='project.name', read_only=True, default=None)
+
+    class Meta:
+        model = Invoice
+        fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'quote',
+                  'project', 'project_name', 'status', 'issue_date', 'due_date', 'discount', 'tax_rate', 'notes',
+                  'subtotal', 'total', 'amount_paid', 'balance_due', 'lines', 'payments', 'created_at']
+        read_only_fields = ['number', 'subtotal', 'total', 'amount_paid', 'created_at']
+
+    def validate_status(self, value):
+        if value in (Invoice.Status.PARTIAL, Invoice.Status.PAID):
+            raise serializers.ValidationError('Paid status is set automatically from payments.')
+        if self.instance and self.instance.status == Invoice.Status.VOID and value != Invoice.Status.VOID:
+            raise serializers.ValidationError('A void invoice cannot be reopened.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance and self.instance.status not in (Invoice.Status.DRAFT,) and 'lines' in attrs:
+            raise serializers.ValidationError('Only draft invoices can change their lines.')
+        return attrs

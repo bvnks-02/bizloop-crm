@@ -1,0 +1,133 @@
+# Production stack for one 12 GB server.
+# Builds the web app from ../frontend (this repository's frontend folder).
+#   cp .env.example .env   # then edit
+#   docker compose -f docker-compose.prod.yml up -d --build
+#   docker compose -f docker-compose.prod.yml --profile voice up -d   # adds local voice models
+#   docker compose -f docker-compose.prod.yml --profile tls up -d     # adds automatic HTTPS for $DOMAIN
+#
+# Memory budget (limits): db 1.5G · api 1G · scheduler 384M · web 128M · whisper 1G · llm 3G ≈ 7G
+
+x-api-env: &api-env
+  env_file: .env
+  environment:
+    DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    MEDIA_ROOT: /data/media
+    USE_X_ACCEL_REDIRECT: "1"
+
+services:
+  db:
+    image: postgres:16.6-alpine
+    restart: unless-stopped
+    env_file: .env
+    command: >
+      postgres -c shared_buffers=256MB -c effective_cache_size=768MB -c work_mem=8MB
+               -c maintenance_work_mem=64MB -c max_connections=60
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    deploy:
+      resources:
+        limits: { memory: 1536M }
+
+  api:
+    image: bizloop-crm-api:latest
+    build: .
+    restart: unless-stopped
+    <<: *api-env
+    command: ["api"]
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - media:/data/media
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health/', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 40s
+    deploy:
+      resources:
+        limits: { memory: 1G }
+
+  scheduler:
+    image: bizloop-crm-api:latest
+    restart: unless-stopped
+    <<: *api-env
+    command: ["scheduler"]
+    depends_on:
+      db: { condition: service_healthy }
+    volumes:
+      - media:/data/media
+    deploy:
+      resources:
+        limits: { memory: 384M }
+
+  web:
+    image: bizloop-crm-web:latest
+    build: ../frontend
+    restart: unless-stopped
+    ports:
+      # With the tls profile, set HTTP_BIND=127.0.0.1 and HTTP_PORT=8080 so Caddy owns ports 80/443.
+      - "${HTTP_BIND:-0.0.0.0}:${HTTP_PORT:-80}:80"
+    depends_on:
+      - api
+    volumes:
+      - media:/data/media:ro
+    deploy:
+      resources:
+        limits: { memory: 128M }
+
+  # ---- Automatic HTTPS (optional): docker compose --profile tls up -d ----
+  # Needed for voice recording (browsers only allow the microphone on HTTPS) and to protect logins.
+  caddy:
+    profiles: ["tls"]
+    image: caddy:2.8.4-alpine
+    restart: unless-stopped
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - web
+    deploy:
+      resources:
+        limits: { memory: 128M }
+
+  # ---- Local voice models (optional): docker compose --profile voice up -d ----
+  whisper:
+    profiles: ["voice"]
+    build: ./docker/whisper
+    restart: unless-stopped
+    volumes:
+      - ./models:/models:ro
+    command: ["-m", "/models/ggml-base.en.bin", "--host", "0.0.0.0", "--port", "8080", "-t", "4"]
+    deploy:
+      resources:
+        limits: { memory: 1G }
+
+  llm:
+    profiles: ["voice"]
+    image: ghcr.io/ggml-org/llama.cpp:${LLAMA_CPP_TAG:-server-b12169}
+    restart: unless-stopped
+    volumes:
+      - ./models:/models:ro
+    command: ["-m", "/models/${LLM_MODEL_FILE:-qwen2.5-1.5b-instruct-q4_k_m.gguf}", "--host", "0.0.0.0", "--port", "8080",
+              "-c", "2048", "-t", "${LLM_THREADS:-4}", "--parallel", "1"]
+    deploy:
+      resources:
+        limits: { memory: 3G }
+
+volumes:
+  pgdata:
+  media:
+  caddy_data:
+  caddy_config:

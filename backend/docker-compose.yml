@@ -1,0 +1,17 @@
+# Development: backend with live reload on http://localhost:8000 (frontend: `npm run dev` in ../frontend)
+services:
+  web:
+    build: .
+    ports:
+      - "8000:8000"
+    volumes:
+      - .:/app
+    environment:
+      DJANGO_DEBUG: "1"
+      DJANGO_ALLOWED_HOSTS: "localhost,127.0.0.1"
+      BIZLOOP_CEO_USERNAME: ceo
+      BIZLOOP_CEO_PASSWORD: ${BIZLOOP_CEO_PASSWORD:-}   # export it before `docker compose up` to create the first CEO
+    entrypoint: []
+    command: >
+      sh -c "python manage.py migrate && python manage.py bootstrap &&
+             python manage.py runserver 0.0.0.0:8000"

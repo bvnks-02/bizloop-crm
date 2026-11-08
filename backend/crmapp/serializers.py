@@ -1,0 +1,93 @@
+from rest_framework import serializers
+
+from core.serializers import UserMiniSerializer
+
+from .models import Account, Activity, ActivityStatus, Contact, ContactSource, ContactStatus
+
+
+class AccountSerializer(serializers.ModelSerializer):
+    owner_detail = UserMiniSerializer(source='owner', read_only=True)
+    createdBy = UserMiniSerializer(read_only=True)
+    contacts_count = serializers.IntegerField(read_only=True, default=0)
+    activities_count = serializers.IntegerField(read_only=True, default=0)
+    last_activity = serializers.DateTimeField(read_only=True, default=None)
+    open_deals_value = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True, default=None)
+
+    class Meta:
+        model = Account
+        fields = ['id', 'name', 'email', 'phone', 'industry', 'website', 'address', 'city', 'description',
+                  'owner', 'owner_detail', 'createdBy', 'createdAt', 'updatedAt', 'isActive',
+                  'contacts_count', 'activities_count', 'last_activity', 'open_deals_value']
+        read_only_fields = ['createdAt', 'updatedAt']
+
+
+class ContactSerializer(serializers.ModelSerializer):
+    full_name = serializers.CharField(read_only=True)
+    account_name = serializers.CharField(source='account.name', read_only=True, default=None)
+    source_name = serializers.CharField(source='source.status', read_only=True, default=None)
+    status_name = serializers.CharField(source='status.status', read_only=True, default=None)
+    owner_detail = UserMiniSerializer(source='owner', read_only=True)
+    createdBy = UserMiniSerializer(read_only=True)
+    last_activity = serializers.DateTimeField(read_only=True, default=None)
+    activities_count = serializers.IntegerField(read_only=True, default=0)
+
+    class Meta:
+        model = Contact
+        fields = ['id', 'first_name', 'last_name', 'full_name', 'job_title', 'account', 'account_name', 'email',
+                  'phone', 'whatsapp', 'instagram', 'address', 'description', 'source', 'source_name', 'status',
+                  'status_name', 'owner', 'owner_detail', 'createdBy', 'createdAt', 'updatedAt', 'isActive',
+                  'last_activity', 'activities_count']
+        read_only_fields = ['createdAt', 'updatedAt']
+
+    def validate(self, attrs):
+        first = attrs.get('first_name', getattr(self.instance, 'first_name', None))
+        last = attrs.get('last_name', getattr(self.instance, 'last_name', None))
+        email = attrs.get('email', getattr(self.instance, 'email', ''))
+        phone = attrs.get('phone', getattr(self.instance, 'phone', None))
+        if not any([first, last, email, phone]):
+            raise serializers.ValidationError('Give the contact at least a name, an email or a phone number.')
+        return attrs
+
+
+class ActivitySerializer(serializers.ModelSerializer):
+    contact_name = serializers.SerializerMethodField()
+    account_name = serializers.CharField(source='account.name', read_only=True, default=None)
+    deal_title = serializers.CharField(source='deal.title', read_only=True, default=None)
+    lead_name = serializers.CharField(source='lead.name', read_only=True, default=None)
+    status_name = serializers.CharField(source='status.status', read_only=True, default=None)
+    createdBy = UserMiniSerializer(read_only=True)
+
+    class Meta:
+        model = Activity
+        fields = ['id', 'type', 'title', 'description', 'occurred_at', 'duration_minutes', 'due_at', 'is_done',
+                  'status', 'status_name', 'contact', 'contact_name', 'account', 'account_name', 'deal',
+                  'deal_title', 'lead', 'lead_name', 'createdBy', 'createdAt']
+        read_only_fields = ['createdAt']
+
+    def get_contact_name(self, obj):
+        return str(obj.contact) if obj.contact_id else None
+
+    def validate(self, attrs):
+        desc = attrs.get('description', getattr(self.instance, 'description', None))
+        title = attrs.get('title', getattr(self.instance, 'title', ''))
+        if not (desc or title):
+            raise serializers.ValidationError({'description': 'Description is required.'})
+        return attrs
+
+
+class ActivityStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ActivityStatus
+        fields = '__all__'
+
+
+class ContactSourceSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactSource
+        fields = '__all__'
+
+
+class ContactStatusSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ContactStatus
+        fields = '__all__'

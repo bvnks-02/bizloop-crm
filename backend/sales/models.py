@@ -1,0 +1,297 @@
+from decimal import Decimal
+
+from django.conf import settings
+from django.core.validators import MinValueValidator
+from django.db import models, transaction
+from django.db.models import Sum
+from django.utils import timezone
+
+from core.models import Branch
+
+User = settings.AUTH_USER_MODEL
+MONEY = dict(max_digits=14, decimal_places=2)
+ZERO = Decimal('0.00')
+
+
+class LeadSource(models.TextChoices):
+    INSTAGRAM = 'INSTAGRAM', 'Instagram'
+    TIKTOK = 'TIKTOK', 'TikTok'
+    WHATSAPP = 'WHATSAPP', 'WhatsApp'
+    FACEBOOK = 'FACEBOOK', 'Facebook'
+    LANDING_PAGE = 'LANDING_PAGE', 'Landing page form'
+    REFERRAL = 'REFERRAL', 'Referral'
+    LINKEDIN = 'LINKEDIN', 'LinkedIn'
+    EVENT = 'EVENT', 'Event'
+    OTHER = 'OTHER', 'Other'
+
+
+class Campaign(models.Model):
+    name = models.CharField(max_length=120)
+    channel = models.CharField(max_length=20, choices=LeadSource.choices, default=LeadSource.INSTAGRAM)
+    description = models.TextField(blank=True)
+    start_date = models.DateField(null=True, blank=True)
+    end_date = models.DateField(null=True, blank=True)
+    is_active = models.BooleanField(default=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.name
+
+
+class Lead(models.Model):
+    class Status(models.TextChoices):
+        NEW = 'NEW', 'New'
+        CONTACTED = 'CONTACTED', 'Contacted'
+        QUALIFIED = 'QUALIFIED', 'Qualified'
+        CONVERTED = 'CONVERTED', 'Converted'
+        DISQUALIFIED = 'DISQUALIFIED', 'Disqualified'
+
+    name = models.CharField(max_length=160, db_index=True)
+    company = models.CharField(max_length=160, blank=True)
+    phone = models.CharField(max_length=30, blank=True)
+    email = models.EmailField(blank=True)
+    handle = models.CharField(max_length=120, blank=True, help_text='Instagram / TikTok handle')
+    source = models.CharField(max_length=20, choices=LeadSource.choices, default=LeadSource.INSTAGRAM,
+                              db_index=True)
+    campaign = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL, related_name='leads')
+    interest = models.ForeignKey('Service', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    branch = models.CharField(max_length=20, choices=Branch.choices, default=Branch.ENGINEERING, db_index=True)
+    status = models.CharField(max_length=15, choices=Status.choices, default=Status.NEW, db_index=True)
+    owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name='owned_leads')
+    notes = models.TextField(blank=True)
+    disqualify_reason = models.CharField(max_length=200, blank=True)
+    next_follow_up = models.DateTimeField(null=True, blank=True)
+    contact = models.ForeignKey('crmapp.Contact', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    account = models.ForeignKey('crmapp.Account', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.name
+
+
+class Deal(models.Model):
+    class Stage(models.TextChoices):
+        NEW = 'NEW', 'New inquiry'
+        CONTACTED = 'CONTACTED', 'Contacted'
+        BRIEF = 'BRIEF', 'Brief received'
+        QUOTE_SENT = 'QUOTE_SENT', 'Quote sent'
+        NEGOTIATION = 'NEGOTIATION', 'Negotiation'
+        WON = 'WON', 'Won'
+        LOST = 'LOST', 'Lost'
+
+    STAGE_PROBABILITY = {'NEW': 10, 'CONTACTED': 20, 'BRIEF': 40, 'QUOTE_SENT': 60, 'NEGOTIATION': 80,
+                         'WON': 100, 'LOST': 0}
+    OPEN_STAGES = ['NEW', 'CONTACTED', 'BRIEF', 'QUOTE_SENT', 'NEGOTIATION']
+
+    title = models.CharField(max_length=200, db_index=True)
+    account = models.ForeignKey('crmapp.Account', null=True, blank=True, on_delete=models.SET_NULL, related_name='deals')
+    contact = models.ForeignKey('crmapp.Contact', null=True, blank=True, on_delete=models.SET_NULL, related_name='deals')
+    lead = models.ForeignKey(Lead, null=True, blank=True, on_delete=models.SET_NULL, related_name='deals')
+    campaign = models.ForeignKey(Campaign, null=True, blank=True, on_delete=models.SET_NULL, related_name='deals')
+    source = models.CharField(max_length=20, choices=LeadSource.choices, blank=True)
+    branch = models.CharField(max_length=20, choices=Branch.choices, default=Branch.ENGINEERING, db_index=True)
+    owner = models.ForeignKey(User, on_delete=models.PROTECT, related_name='owned_deals')
+    value = models.DecimalField(**MONEY, default=ZERO, validators=[MinValueValidator(ZERO)])
+    stage = models.CharField(max_length=15, choices=Stage.choices, default=Stage.NEW, db_index=True)
+    position = models.PositiveIntegerField(default=0)
+    expected_close = models.DateField(null=True, blank=True)
+    lost_reason = models.CharField(max_length=200, blank=True)
+    notes = models.TextField(blank=True)
+    closed_at = models.DateTimeField(null=True, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['position', '-created_at']
+        indexes = [models.Index(fields=['stage', 'branch'])]
+
+    def __str__(self):
+        return self.title
+
+    @property
+    def probability(self):
+        return self.STAGE_PROBABILITY.get(self.stage, 0)
+
+    def save(self, *args, **kwargs):
+        if self.stage in (self.Stage.WON, self.Stage.LOST):
+            self.closed_at = self.closed_at or timezone.now()
+        else:
+            self.closed_at = None
+        super().save(*args, **kwargs)
+
+
+class Service(models.Model):
+    name = models.CharField(max_length=160)
+    branch = models.CharField(max_length=20, choices=Branch.choices, default=Branch.ENGINEERING)
+    description = models.TextField(blank=True)
+    unit_price = models.DecimalField(**MONEY, validators=[MinValueValidator(ZERO)])
+    unit = models.CharField(max_length=30, default='unit')
+    is_active = models.BooleanField(default=True)
+
+    class Meta:
+        ordering = ['branch', 'name']
+
+    def __str__(self):
+        return self.name
+
+
+class DocumentBase(models.Model):
+    """Shared fields for quotes and invoices."""
+    number = models.CharField(max_length=30, unique=True, blank=True)
+    account = models.ForeignKey('crmapp.Account', on_delete=models.PROTECT, related_name='+')
+    contact = models.ForeignKey('crmapp.Contact', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    deal = models.ForeignKey(Deal, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    issue_date = models.DateField(default=timezone.localdate)
+    discount = models.DecimalField(**MONEY, default=ZERO, validators=[MinValueValidator(ZERO)])
+    tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=ZERO,
+                                   help_text='Percent, e.g. 19.00 for 19% VAT')
+    notes = models.TextField(blank=True)
+    subtotal = models.DecimalField(**MONEY, default=ZERO, editable=False)
+    total = models.DecimalField(**MONEY, default=ZERO, editable=False)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    PREFIX = 'DOC'
+
+    class Meta:
+        abstract = True
+        ordering = ['-issue_date', '-id']
+
+    def __str__(self):
+        return self.number
+
+    def recalculate(self, save=True):
+        subtotal = self.lines.aggregate(s=Sum(models.F('quantity') * models.F('unit_price'),
+                                              output_field=models.DecimalField(**MONEY)))['s'] or ZERO
+        self.subtotal = subtotal.quantize(Decimal('0.01'))
+        taxable = max(self.subtotal - self.discount, ZERO)
+        self.total = (taxable + taxable * self.tax_rate / Decimal(100)).quantize(Decimal('0.01'))
+        if save:
+            type(self).objects.filter(pk=self.pk).update(subtotal=self.subtotal, total=self.total)
+
+    def save(self, *args, **kwargs):
+        if not self.number:
+            with transaction.atomic():
+                year = (self.issue_date or timezone.localdate()).year
+                prefix = f'{self.PREFIX}-{year}-'
+                last = (type(self).objects.select_for_update().filter(number__startswith=prefix)
+                        .order_by('-number').values_list('number', flat=True).first())
+                seq = int(last.rsplit('-', 1)[1]) + 1 if last else 1
+                self.number = f'{prefix}{seq:04d}'
+                return super().save(*args, **kwargs)
+        return super().save(*args, **kwargs)
+
+
+class LineBase(models.Model):
+    service = models.ForeignKey(Service, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    description = models.CharField(max_length=255)
+    quantity = models.DecimalField(max_digits=10, decimal_places=2, default=Decimal('1'),
+                                   validators=[MinValueValidator(Decimal('0.01'))])
+    unit_price = models.DecimalField(**MONEY, validators=[MinValueValidator(ZERO)])
+    position = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        abstract = True
+        ordering = ['position', 'id']
+
+    @property
+    def amount(self):
+        return (self.quantity * self.unit_price).quantize(Decimal('0.01'))
+
+
+class Quote(DocumentBase):
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        SENT = 'SENT', 'Sent'
+        ACCEPTED = 'ACCEPTED', 'Accepted'
+        REJECTED = 'REJECTED', 'Rejected'
+        EXPIRED = 'EXPIRED', 'Expired'
+
+    PREFIX = 'Q'
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    valid_until = models.DateField(null=True, blank=True)
+
+    class Meta(DocumentBase.Meta):
+        pass
+
+
+class QuoteLine(LineBase):
+    quote = models.ForeignKey(Quote, on_delete=models.CASCADE, related_name='lines')
+
+
+class Invoice(DocumentBase):
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        ISSUED = 'ISSUED', 'Issued'
+        PARTIAL = 'PARTIAL', 'Partially paid'
+        PAID = 'PAID', 'Paid'
+        VOID = 'VOID', 'Void'
+
+    PREFIX = 'INV'
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    quote = models.ForeignKey(Quote, null=True, blank=True, on_delete=models.SET_NULL, related_name='invoices')
+    project = models.ForeignKey('delivery.Project', null=True, blank=True, on_delete=models.SET_NULL,
+                                related_name='invoices')
+    due_date = models.DateField(null=True, blank=True)
+    amount_paid = models.DecimalField(**MONEY, default=ZERO, editable=False)
+
+    class Meta(DocumentBase.Meta):
+        pass
+
+    @property
+    def balance_due(self):
+        return max(self.total - self.amount_paid, ZERO)
+
+    def refresh_payment_status(self):
+        paid = self.payments.filter(voided=False).aggregate(s=Sum('amount'))['s'] or ZERO
+        self.amount_paid = paid
+        if self.status != self.Status.VOID and self.status != self.Status.DRAFT:
+            if paid <= ZERO:
+                self.status = self.Status.ISSUED
+            elif paid < self.total:
+                self.status = self.Status.PARTIAL
+            else:
+                self.status = self.Status.PAID
+        elif self.status == self.Status.DRAFT and paid > ZERO:
+            self.status = self.Status.PAID if paid >= self.total else self.Status.PARTIAL
+        type(self).objects.filter(pk=self.pk).update(amount_paid=self.amount_paid, status=self.status)
+
+
+class InvoiceLine(LineBase):
+    invoice = models.ForeignKey(Invoice, on_delete=models.CASCADE, related_name='lines')
+
+
+class Payment(models.Model):
+    class Method(models.TextChoices):
+        CASH = 'CASH', 'Cash'
+        BANK_TRANSFER = 'BANK_TRANSFER', 'Bank transfer'
+        CCP = 'CCP', 'CCP / BaridiMob'
+        CHEQUE = 'CHEQUE', 'Cheque'
+        CARD = 'CARD', 'Card'
+        OTHER = 'OTHER', 'Other'
+
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name='payments')
+    amount = models.DecimalField(**MONEY, validators=[MinValueValidator(Decimal('0.01'))])
+    date = models.DateField(default=timezone.localdate)
+    method = models.CharField(max_length=15, choices=Method.choices, default=Method.CASH)
+    money_account = models.ForeignKey('finance.MoneyAccount', on_delete=models.PROTECT, related_name='payments')
+    reference = models.CharField(max_length=120, blank=True)
+    voided = models.BooleanField(default=False)
+    void_reason = models.CharField(max_length=200, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+
+    def __str__(self):
+        return f'{self.amount} DA → {self.invoice.number}'
