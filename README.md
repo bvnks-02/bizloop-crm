@@ -10,14 +10,16 @@ Telegram task digests and local voice input.
 | `docs/` | Product decisions |
 | `specs/`, `.specify/` | Spec Kit specifications, plan and project constitution |
 
-## Quick start (production, one server)
+## Quick start (production, fresh Ubuntu VPS)
 
 ```bash
 cd backend
-cp .env.example .env                      # domain, secrets, first CEO, Telegram bot
-./scripts/download-voice-models.sh        # optional: local voice models (~1.3 GB)
-docker compose -f docker-compose.prod.yml --profile tls --profile voice up -d --build
+sudo ./scripts/setup-vps.sh --deploy crm.example.com   # or the server IP if you have no domain yet
 ```
+
+This installs Docker and the essentials, downloads the voice models, creates `.env` with random secrets
+(first CEO login saved to `/root/bizloop-credentials.txt`) and starts everything.
+Without `--deploy` it only installs the essentials. To write `.env` yourself: `./scripts/init-env.sh`.
 
 `--profile tls` gets an HTTPS certificate for `DOMAIN` automatically (required for the microphone and for secure logins).
 Moving data from the old SQLite install: `./scripts/import-sqlite.sh /path/to/db.sqlite3`.
