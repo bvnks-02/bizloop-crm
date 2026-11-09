@@ -121,7 +121,8 @@ services:
     volumes:
       - ./models:/models:ro
     command: ["-m", "/models/${LLM_MODEL_FILE:-qwen2.5-1.5b-instruct-q4_k_m.gguf}", "--host", "0.0.0.0", "--port", "8080",
-              "-c", "2048", "-t", "${LLM_THREADS:-4}", "--parallel", "1"]
+              "-c", "2048", "-t", "${LLM_THREADS:-4}", "--parallel", "1",
+              "--load-mode", "none"]  # read the model into RAM (no mmap) so idle time never pages it out (cold requests took 15-30 s)
     deploy:
       resources:
         limits: { memory: 3G }
