@@ -24,6 +24,12 @@ Without `--deploy` it only installs the essentials. To write `.env` yourself: `.
 `--profile tls` gets an HTTPS certificate for `DOMAIN` automatically (required for the microphone and for secure logins).
 Moving data from the old SQLite install: `./scripts/import-sqlite.sh /path/to/db.sqlite3`.
 
+## Live
+
+- App (HTTPS): https://bizloop-crm.vercel.app — web app on Vercel, `/api` proxied to the VPS
+- VPS: `/opt/bizloop-crm`, reachable at http://app.alpha.openscaler.net:9185 (provider forwards 9185 → 80)
+- Redeploy the web app: `frontend/scripts/deploy-vercel.sh` · update the VPS: rsync the repo, then `docker compose -f docker-compose.prod.yml --profile voice up -d --build` in `backend/`
+
 ## Development
 
 ```bash
