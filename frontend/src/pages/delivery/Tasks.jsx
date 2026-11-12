@@ -34,7 +34,7 @@ export default function Tasks() {
           {wide && scope === 'all' && <Select options={users} placeholder={`${t('Assignee')}: ${t('All')}`} value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-auto" />}
           <Select options={BRANCHES} placeholder={`${t('Branch')}: ${t('All')}`} value={branch} onChange={(e) => setBranch(e.target.value)} className="w-auto" />
           <Tabs value={view} onChange={setView} tabs={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'List' }]} />
-          {user?.role !== 'HR' && <Button icon={Plus} onClick={() => quickAdd('task', { assignee: user?.id })}>{t('New task')}</Button>}
+          <Button icon={Plus} onClick={() => quickAdd('task', { assignee: user?.id })}>{t('New task')}</Button>
         </>} />
       {view === 'board' ? <TaskBoard params={params} /> : (
         <DataTable path="/tasks/" exportName="tasks" baseParams={{ ...params, status: search.get('status') || undefined }} rowLink={(r) => `/tasks/${r.id}`}

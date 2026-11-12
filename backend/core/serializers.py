@@ -67,7 +67,7 @@ class UserSerializer(serializers.ModelSerializer):
         request = self.context['request']
         profile = attrs.get('profile') or {}
         if not is_ceo(request.user):
-            # HR may edit people details, never roles, commission rates or account status.
+            # Other roles never change roles, commission rates or account status (CEO and HR can).
             for f in ('role', 'default_commission_rate'):
                 if f in profile:
                     raise serializers.ValidationError({'profile': {f: 'Only the CEO can change this.'}})
@@ -136,9 +136,9 @@ class MeSerializer(serializers.ModelSerializer):
             'billing': r in SALES_ROLES,
             'delivery_all': r in DELIVERY_GLOBAL_ROLES,
             'delivery_manage': r in DELIVERY_MANAGE_ROLES or head_branch_of(obj) is not None,
-            'people_manage': r in {Role.CEO, Role.HR},
-            'audit': r == Role.CEO,
-            'ceo': r == Role.CEO,
+            'people_manage': is_ceo(obj),
+            'audit': is_ceo(obj),
+            'ceo': is_ceo(obj),
             'head_branch': head_branch_of(obj),
         }
 

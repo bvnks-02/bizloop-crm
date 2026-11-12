@@ -2,12 +2,15 @@
 
 from .models import HEAD_BRANCH, Role
 
-FINANCE_ROLES = {Role.CEO, Role.SALES}
-SALES_ROLES = {Role.CEO, Role.SALES}
-SALES_READ_ROLES = {Role.CEO, Role.SALES, Role.COO, Role.CTO, Role.CMO, Role.HEAD_AI}
-CRM_WRITE_ROLES = {Role.CEO, Role.COO, Role.SALES, Role.CTO, Role.CMO, Role.HEAD_AI}
-DELIVERY_GLOBAL_ROLES = {Role.CEO, Role.COO, Role.HR}
-DELIVERY_MANAGE_ROLES = {Role.CEO, Role.COO}
+# Roles with every permission the CEO has (the user asked for HR to have full access, 2026-11-12).
+FULL_ACCESS_ROLES = {Role.CEO, Role.HR}
+
+FINANCE_ROLES = FULL_ACCESS_ROLES | {Role.SALES}
+SALES_ROLES = FULL_ACCESS_ROLES | {Role.SALES}
+SALES_READ_ROLES = FULL_ACCESS_ROLES | {Role.SALES, Role.COO, Role.CTO, Role.CMO, Role.HEAD_AI}
+CRM_WRITE_ROLES = FULL_ACCESS_ROLES | {Role.COO, Role.SALES, Role.CTO, Role.CMO, Role.HEAD_AI}
+DELIVERY_GLOBAL_ROLES = FULL_ACCESS_ROLES | {Role.COO}
+DELIVERY_MANAGE_ROLES = FULL_ACCESS_ROLES | {Role.COO}
 BRANCH_HEAD_ROLES = set(HEAD_BRANCH)
 
 
@@ -27,8 +30,11 @@ def head_branch_of(user):
 
 
 def is_ceo(user):
-    return role_of(user) == Role.CEO
+    """True for anyone with CEO-level access (CEO and HR)."""
+    return role_of(user) in FULL_ACCESS_ROLES
 
 
 def has_role(user, roles):
-    return role_of(user) in roles
+    r = role_of(user)
+    # Full-access roles pass every check the CEO passes.
+    return r in roles or (r in FULL_ACCESS_ROLES and Role.CEO in roles)

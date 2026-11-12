@@ -8,7 +8,7 @@ from core.audit import AuditMixin
 from core.csvio import CSVExportMixin
 from core.models import Role
 from core.permissions import can_see_finance
-from core.roles import head_branch_of, role_of
+from core.roles import DELIVERY_MANAGE_ROLES, has_role, head_branch_of, is_ceo, role_of
 from core.scoping import scope_projects, scope_tasks
 from notifications.models import Notification
 from notifications.service import notify
@@ -20,8 +20,7 @@ ASSIGNEE_FIELDS = {'status', 'progress', 'blocker', 'links', 'description', 'pos
 
 
 def can_manage_project(user, project=None, branch=None):
-    r = role_of(user)
-    if r in {Role.CEO, Role.COO}:
+    if has_role(user, DELIVERY_MANAGE_ROLES):
         return True
     hb = head_branch_of(user)
     target_branch = project.branch if project else branch
@@ -64,7 +63,7 @@ class ProjectViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
         super().perform_update(serializer)
 
     def perform_destroy(self, instance):
-        if role_of(self.request.user) != Role.CEO:
+        if not is_ceo(self.request.user):
             raise PermissionDenied('Only the CEO can delete projects. Cancel it instead.')
         super().perform_destroy(instance)
 
@@ -146,8 +145,6 @@ class TaskViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
 
     def perform_create(self, serializer):
         user = self.request.user
-        if role_of(user) == Role.HR:
-            raise PermissionDenied('HR has read-only access to tasks.')
         data = serializer.validated_data
         assignee = data.get('assignee', user)
         project = data.get('project')
@@ -161,8 +158,6 @@ class TaskViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
     def perform_update(self, serializer):
         user = self.request.user
         task = serializer.instance
-        if role_of(user) == Role.HR:
-            raise PermissionDenied('HR has read-only access to tasks.')
         if not self._can_manage(task.project, task.branch) and task.created_by_id != user.pk:
             if task.assignee_id != user.pk and task.reviewer_id != user.pk:
                 raise PermissionDenied()

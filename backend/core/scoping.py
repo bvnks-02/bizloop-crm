@@ -4,9 +4,9 @@ from django.db.models import Q
 from rest_framework.exceptions import PermissionDenied
 
 from .models import Role
-from .roles import head_branch_of, role_of
+from .roles import FULL_ACCESS_ROLES, head_branch_of, role_of
 
-GLOBAL_SALES = {Role.CEO, Role.SALES, Role.COO}
+GLOBAL_SALES = FULL_ACCESS_ROLES | {Role.SALES, Role.COO}
 
 
 def scope_sales(qs, user):
@@ -22,7 +22,7 @@ def scope_sales(qs, user):
 def check_branch_write(user, branch):
     """Branch heads may only write records in their own branch."""
     r = role_of(user)
-    if r in {Role.CEO, Role.SALES, Role.COO}:
+    if r in GLOBAL_SALES:
         return
     hb = head_branch_of(user)
     if hb and branch == hb:

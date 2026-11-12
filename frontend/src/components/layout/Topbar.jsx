@@ -147,7 +147,7 @@ function UserMenu() {
 
 function QuickAddMenu() {
   const { t } = useI18n();
-  const { can, user } = useAuth();
+  const { can } = useAuth();
   const open = useQuickAdd();
   const [menu, setMenu] = useState(false);
   const ref = useRef(null);
@@ -158,7 +158,7 @@ function QuickAddMenu() {
     can('crm_write') && ['account', 'New account'],
     can('crm_write') && ['contact', 'New contact'],
     can('crm_write') && ['activity', 'New activity'],
-    user?.role !== 'HR' && ['task', 'New task'],
+    ['task', 'New task'],
     can('delivery_manage') && ['project', 'New project'],
     can('finance') && ['expense', 'New expense'],
   ].filter(Boolean);
