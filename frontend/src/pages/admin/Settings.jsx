@@ -69,7 +69,7 @@ export default function Settings() {
             <p>{t('Get your tasks at 10:00 and 16:00, plus instant alerts for new assignments and blockers.')}</p>
             {user?.telegram_link
               ? <a href={user.telegram_link} target="_blank" rel="noreferrer"><Button icon={Send}>{t(user?.profile?.telegram_linked ? 'Re-link Telegram' : 'Connect Telegram')}</Button></a>
-              : <p className="text-xs text-ink-400">{t('The Telegram bot is not configured on the server yet (TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_USERNAME).')}</p>}
+              : <p className="text-xs text-ink-400">{can('ceo') ? t('The Telegram bot is not configured on the server yet (TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_USERNAME).') : t('Telegram is not set up yet. Ask your administrator.')}</p>}
             <p className="text-xs text-ink-400">{t('After opening the bot, press Start. Your account links automatically within a minute.')}</p>
           </div>
         </Card>

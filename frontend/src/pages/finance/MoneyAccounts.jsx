@@ -27,7 +27,7 @@ export default function MoneyAccounts() {
           <Card key={a.id} className="cursor-pointer p-5 hover:border-brand/40" onClick={() => setEditing(a)}>
             <div className="flex items-start justify-between"><Badge tone="violet">{t(labelOf(MONEY_ACCOUNT_KINDS, a.kind))}</Badge>{!a.is_active && <Badge>{t('Inactive')}</Badge>}</div>
             <p className="mt-3 font-semibold">{a.name}</p>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums">{money(a.balance)}</p>
+            <p className={`mt-1 font-display text-2xl font-bold tabular-nums ${Number(a.balance) < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{money(a.balance)}</p>
             <p className="mt-1 text-xs text-ink-500">{t('Opening balance')}: {money(a.opening_balance)}</p>
           </Card>
         ))}

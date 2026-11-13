@@ -35,7 +35,7 @@ export default function Dashboard() {
             sub={Number(d.finance.receivable_overdue) > 0 ? `${money(d.finance.receivable_overdue, { compact: true })} ${t('overdue')}` : t('Unpaid invoices')}
             tone={Number(d.finance.receivable_overdue) > 0 ? 'red' : undefined} onClick={() => navigate('/invoices?overdue=1')} />
           <Stat label={t('Runway')} value={d.finance.runway_months ? `${number(Number(d.finance.runway_months).toFixed(1))} ${t('months')}` : Number(d.finance.capital) > 0 ? '∞' : '—'}
-            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : undefined} />
+            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : d.finance.runway_months ? undefined : t('No net spending')} />
         </div>
       )}
 
@@ -50,7 +50,7 @@ export default function Dashboard() {
         {d.sales && <Stat label={t('Pipeline value')} value={money(d.sales.pipeline_value, { compact: true })} icon={Handshake}
           sub={`${d.sales.open_deals} ${t('open deals')}`} onClick={() => navigate('/deals')} />}
         {d.sales && <Stat label={t('Won this month')} value={money(d.sales.won_value_this_month, { compact: true })} icon={TrendingUp}
-          sub={`${d.sales.won_this_month} ${t('deals')} · ${t('win rate')} ${d.sales.win_rate_90d ?? '—'}%`} tone="green" />}
+          sub={`${d.sales.won_this_month} ${t(d.sales.won_this_month === 1 ? 'deal' : 'deals')} · ${t('win rate')} ${d.sales.win_rate_90d ?? '—'}%`} tone="green" />}
         {!d.sales && d.counts && <Stat label={t('Accounts')} value={number(d.counts.accounts.total)} icon={Building2}
           sub={`+${d.counts.accounts.this_month} ${t('this month')}`} onClick={() => navigate('/accounts')} />}
         {!d.sales && d.counts && <Stat label={t('Contacts')} value={number(d.counts.contacts.total)} icon={UserRound}
@@ -119,6 +119,7 @@ export default function Dashboard() {
             </ul>
           )}
         </Card>
+        {(d.sales || d.follow_ups.length > 0) && (
         <Card>
           <CardHeader title={t('Follow-ups this week')} />
           {d.follow_ups.length === 0 ? <Empty /> : (
@@ -134,6 +135,7 @@ export default function Dashboard() {
             </ul>
           )}
         </Card>
+        )}
       </div>
 
       </div>

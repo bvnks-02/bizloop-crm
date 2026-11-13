@@ -76,6 +76,7 @@ export default function Sidebar({ open, onClose }) {
                 {s.items.filter((it) => it.show !== false).map((it) => (
                   <li key={it.to}>
                     <NavLink to={it.to} end={it.end} onClick={onClose}
+                      ref={(el) => { if (el?.getAttribute('aria-current') === 'page') el.scrollIntoView({ block: 'nearest' }); }}
                       className={({ isActive }) => cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors',
                         isActive ? 'bg-brand/10 text-brand dark:bg-brand/20 dark:text-violet-300' : 'text-ink-600 hover:bg-ink-100 hover:text-ink-900 dark:text-ink-300 dark:hover:bg-ink-800 dark:hover:text-white')}>
                       <it.icon size={18} aria-hidden />

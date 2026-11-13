@@ -68,6 +68,7 @@ export const FR_AUDIT = {
   'Signed in': 'Connexion réussie', 'Wrong password': 'Mot de passe erroné', 'Locked out': 'Compte verrouillé', 'Sign-in': 'Connexion', Details: 'Détails', login: 'connexion',
   'Mark won': 'Marquer gagnée', 'Mark lost': 'Marquer perdue', Reopen: 'Rouvrir', 'Mark this deal as won?': 'Marquer cette affaire comme gagnée ?', 'A project is created from this deal. This cannot be undone from here.': 'Un projet est créé à partir de cette affaire. Impossible de l’annuler d’ici.', 'Reopen this deal?': 'Rouvrir cette affaire ?', 'The deal goes back to Contacted and counts in the pipeline again.': 'L’affaire revient à « Contacté » et compte de nouveau dans le pipeline.', 'Won. The project was created from this deal; a won deal cannot be reopened.': 'Gagnée. Le projet a été créé à partir de cette affaire ; une affaire gagnée ne peut pas être rouverte.',
   Money: 'Argent', Invoiced: 'Facturé', Paid: 'Payé', Outstanding: 'Reste à payer',
+  deal: 'affaire', 'No net spending': 'Aucune dépense nette', 'Telegram is not set up yet. Ask your administrator.': "Telegram n'est pas encore configuré. Demandez à votre administrateur.",
 };
 
 export const AR_AUDIT = {
@@ -138,4 +139,5 @@ export const AR_AUDIT = {
   'Signed in': 'تسجيل دخول ناجح', 'Wrong password': 'كلمة مرور خاطئة', 'Locked out': 'الحساب مقفل', 'Sign-in': 'تسجيل الدخول', Details: 'التفاصيل', login: 'دخول',
   'Mark won': 'تحديد كمكسوبة', 'Mark lost': 'تحديد كخاسرة', Reopen: 'إعادة فتح', 'Mark this deal as won?': 'هل تريد تحديد هذه الصفقة كمكسوبة؟', 'A project is created from this deal. This cannot be undone from here.': 'سيُنشأ مشروع من هذه الصفقة. لا يمكن التراجع عن ذلك من هنا.', 'Reopen this deal?': 'إعادة فتح هذه الصفقة؟', 'The deal goes back to Contacted and counts in the pipeline again.': 'تعود الصفقة إلى مرحلة «تم التواصل» وتُحسب في المسار مجددًا.', 'Won. The project was created from this deal; a won deal cannot be reopened.': 'مكسوبة. أُنشئ المشروع من هذه الصفقة؛ ولا يمكن إعادة فتح صفقة مكسوبة.',
   Money: 'المال', Invoiced: 'المفوتر', Paid: 'المدفوع', Outstanding: 'المتبقي',
+  deal: 'صفقة', 'No net spending': 'لا إنفاق صافٍ', 'Telegram is not set up yet. Ask your administrator.': 'تيليجرام غير مُعدّ بعد. اسأل المسؤول.',
 };
