@@ -1,6 +1,7 @@
 from datetime import timedelta
 from unittest import mock
 
+from django.conf import settings
 from django.core.files.uploadedfile import SimpleUploadedFile
 from django.db import connection
 from django.test.utils import CaptureQueriesContext
@@ -103,7 +104,7 @@ class DigestTests(BizloopTestCase):
 
     def test_digest_slot_runs_once(self):
         now = timezone.localtime().replace(hour=10, minute=5)
-        if now.weekday() == 4:
+        while now.weekday() in settings.DIGEST_SKIP_WEEKDAYS:
             now += timedelta(days=1)
         Task.objects.create(title='x', assignee=self.users[Role.CONTRIBUTOR])
         first = jobs.run_digests_if_due(now)
