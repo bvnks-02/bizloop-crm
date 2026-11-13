@@ -60,6 +60,16 @@ export default function AccountDetail() {
               {a.description && <p className="whitespace-pre-line border-t border-ink-100 dark:border-ink-800 pt-3 text-ink-600 dark:text-ink-300">{a.description}</p>}
             </div>
           </Card>
+          {a.billing && (
+            <Card>
+              <CardHeader title={t('Money')} action={<Link to={`/invoices?account=${a.id}`} className="text-xs font-medium text-brand">{t('Invoices')}</Link>} />
+              <div className="p-5"><DescList items={[
+                [t('Invoiced'), money(a.billing.invoiced)], [t('Paid'), money(a.billing.paid)],
+                [t('Outstanding'), money(a.billing.outstanding)],
+                [t('Overdue'), Number(a.billing.overdue) > 0 ? <span key="od" className="font-semibold text-red-600 dark:text-red-400">{money(a.billing.overdue)}</span> : money(0)],
+              ]} /></div>
+            </Card>
+          )}
           <Card>
             <CardHeader title={`${t('Contacts')} (${contacts.data?.count ?? 0})`}
               action={can('crm_write') && <Button size="sm" variant="secondary" onClick={() => quickAdd('contact', { account: a.id, account_name: a.name })}>{t('Add')}</Button>} />

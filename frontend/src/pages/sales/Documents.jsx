@@ -22,7 +22,7 @@ export default function Documents({ kind }) {
       <PageHeader title={t(isQuote ? 'Quotes' : 'Invoices')}
         subtitle={t(isQuote ? 'Proposals sent to clients' : 'Bills, payments and balances due')}
         actions={<Button icon={Plus} onClick={() => setCreating(true)}>{t(isQuote ? 'New quote' : 'New invoice')}</Button>} />
-      <DataTable path={`/${kind}/`} exportName={isQuote ? undefined : 'invoices'} rowLink={(r) => `/${kind}/${r.id}`}
+      <DataTable path={`/${kind}/`} baseParams={{ account: params.get('new') === '1' ? undefined : params.get('account') || undefined }} exportName={isQuote ? undefined : 'invoices'} rowLink={(r) => `/${kind}/${r.id}`}
         searchPlaceholder="Search number or client…" filters={[{ name: 'status', label: 'Status', options: statuses }, !isQuote && { name: 'overdue', label: 'Due', options: [{ value: '1', label: 'Overdue' }] }].filter(Boolean)}
         columns={[
           { key: 'number', label: 'Number', render: (r) => <span className="font-semibold text-ink-900 dark:text-white">{r.number || t('Draft')}</span> },
