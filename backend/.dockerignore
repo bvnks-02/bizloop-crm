@@ -10,7 +10,12 @@ db.sqlite3
 .git/
 .gitignore
 README.md
-API_DOCUMENTATION.md.venv/
+API_DOCUMENTATION.md
+.venv/
+models/
+backups/
+tests/
+.pytest_cache/
 media/
 staticfiles/
 tests/__pycache__/

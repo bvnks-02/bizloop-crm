@@ -15,10 +15,23 @@ class LoginSerializer(TokenObtainPairSerializer):
     def validate(self, attrs):
         login = attrs.get(self.username_field, '')
         if '@' in login:
-            match = User.objects.filter(email__iexact=login).values_list('username', flat=True).first()
-            if match:
-                attrs[self.username_field] = match
+            # Only an unambiguous email maps to a username (audit B2-09); otherwise the login fails as unknown.
+            matches = list(User.objects.filter(email__iexact=login).values_list('username', flat=True)[:2])
+            if len(matches) == 1:
+                attrs[self.username_field] = matches[0]
         return super().validate(attrs)
+
+
+def validate_unique_email(value, instance=None):
+    """Emails are unique, case-insensitive (audit B2-09)."""
+    value = (value or '').strip()
+    if value:
+        qs = User.objects.filter(email__iexact=value)
+        if instance is not None:
+            qs = qs.exclude(pk=instance.pk)
+        if qs.exists():
+            raise serializers.ValidationError('Another team member already uses this email.')
+    return value
 
 
 class RoleFieldsMixin:
@@ -105,6 +118,9 @@ class UserSerializer(serializers.ModelSerializer):
         password_validation.validate_password(value)
         return value
 
+    def validate_email(self, value):
+        return validate_unique_email(value, self.instance)
+
     def validate(self, attrs):
         request = self.context['request']
         profile = attrs.get('profile') or {}
@@ -184,6 +200,9 @@ class MeSerializer(serializers.ModelSerializer):
             'ceo': r == Role.CEO,
             'head_branch': head_branch_of(obj),
         }
+
+    def validate_email(self, value):
+        return validate_unique_email(value, self.instance)
 
     def get_telegram_link(self, obj):
         from django.conf import settings

@@ -79,7 +79,9 @@ class TransactionSerializer(serializers.ModelSerializer):
             if self.instance.voided:
                 raise serializers.ValidationError('A void transaction cannot be edited.')
             if self.instance.payment_id or self.instance.commission_id or self.instance.transfer_pair_id:
-                locked = {'amount', 'kind', 'money_account', 'date'} & set(attrs)
+                # Project, branch, campaign and category drive project revenue and commission bases (B5-06).
+                locked = {f for f in ('amount', 'kind', 'money_account', 'date', 'project', 'branch', 'campaign',
+                                      'category') if f in attrs and getattr(self.instance, f) != attrs[f]}
                 if locked:
                     raise serializers.ValidationError(
                         'This entry was created automatically; change its source (payment, commission or '

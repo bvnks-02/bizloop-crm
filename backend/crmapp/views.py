@@ -53,6 +53,15 @@ class AccountViewSet(CSVImportMixin, CRMViewSet):
         return qs
 
 
+    def perform_destroy(self, instance):
+        # Contacts and activities point at the account with SET_NULL; deleting would silently orphan the
+        # client's history (audit B3-06). Archive instead.
+        if instance.lead_account_contacts.exists() or instance.activities.exists():
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({'detail': 'This account has contacts or history. Mark it inactive instead.'})
+        super().perform_destroy(instance)
+
+
 class ContactViewSet(CSVImportMixin, CRMViewSet):
     serializer_class = ContactSerializer
     search_fields = ['first_name', 'last_name', 'email', 'phone', 'whatsapp', 'instagram', 'account__name']
