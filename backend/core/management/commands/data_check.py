@@ -1,0 +1,128 @@
+"""Read-only consistency report over money records (audit step 0.9).
+
+    python manage.py data_check            # text report
+    python manage.py data_check --json     # machine-readable
+
+It never writes. Each finding names the record so it can be reviewed and repaired by hand with the owner.
+Exit code 0 when clean, 3 when anything was found (so a wrapper can tell the difference).
+"""
+import json
+import re
+from collections import defaultdict
+from decimal import Decimal
+
+from django.core.management.base import BaseCommand
+from django.db.models import Count, DecimalField, F, Q, Sum
+from django.db.models.functions import Coalesce
+
+from finance.models import Commission, Transaction
+from sales.models import Invoice, Payment, Quote
+
+ZERO = Decimal('0.00')
+CENT = Decimal('0.01')
+
+
+def expected_totals(doc, lines_subtotal):
+    subtotal = (lines_subtotal or ZERO).quantize(CENT)
+    taxable = max(subtotal - doc.discount, ZERO)
+    return subtotal, (taxable + taxable * doc.tax_rate / Decimal(100)).quantize(CENT)
+
+
+class Command(BaseCommand):
+    help = 'Report inconsistent invoices, payments and commissions. Read-only.'
+
+    def add_arguments(self, parser):
+        parser.add_argument('--json', action='store_true', help='Print JSON instead of text.')
+
+    def handle(self, *args, **opts):
+        findings = defaultdict(list)
+        add = lambda check, **row: findings[check].append(row)  # noqa: E731
+
+        money = DecimalField(max_digits=14, decimal_places=2)
+        invoices = (Invoice.objects.select_related('account')
+                    .annotate(lines_sum=Sum(F('lines__quantity') * F('lines__unit_price'), output_field=money))
+                    .order_by('id'))
+        live_paid = dict(Payment.objects.filter(voided=False).values('invoice')
+                         .annotate(s=Sum('amount')).values_list('invoice', 's'))
+        for inv in invoices:
+            ref = {'invoice': inv.number, 'id': inv.pk, 'status': inv.status, 'client': inv.account.name}
+            subtotal, total = expected_totals(inv, inv.lines_sum)
+            if (subtotal, total) != (inv.subtotal, inv.total):
+                add('invoice_total_differs_from_lines', **ref, stored_total=inv.total, lines_total=total)
+            paid = live_paid.get(inv.pk, ZERO)
+            if paid != inv.amount_paid:
+                add('amount_paid_differs_from_payments', **ref, stored=inv.amount_paid, payments=paid)
+            if paid > inv.total:
+                add('paid_more_than_total', **ref, total=inv.total, paid=paid)
+            if inv.status == Invoice.Status.VOID and paid > ZERO:
+                add('void_with_live_payments', **ref, paid=paid)
+            if inv.status == Invoice.Status.DRAFT and paid > ZERO:
+                add('draft_with_payments', **ref, paid=paid)
+            if inv.status == Invoice.Status.PAID and paid < inv.total:
+                add('marked_paid_but_not_fully_paid', **ref, total=inv.total, paid=paid)
+            if inv.status in (Invoice.Status.ISSUED, Invoice.Status.PARTIAL) and inv.total > 0 and paid >= inv.total:
+                add('fully_paid_but_not_marked_paid', **ref, total=inv.total, paid=paid)
+
+        for q in (Quote.objects.annotate(n=Count('invoices', filter=~Q(invoices__status=Invoice.Status.VOID)))
+                  .filter(n__gt=1).order_by('id')):
+            numbers = list(q.invoices.exclude(status=Invoice.Status.VOID).values_list('number', flat=True))
+            add('quote_with_several_invoices', quote=q.number, id=q.pk, invoices=numbers)
+
+        tx_by_payment = {t.payment_id: t for t in Transaction.objects.filter(payment__isnull=False)}
+        for p in Payment.objects.select_related('invoice').order_by('id'):
+            tx = tx_by_payment.get(p.pk)
+            ref = {'payment': p.pk, 'invoice': p.invoice.number, 'amount': p.amount, 'voided': p.voided}
+            if tx is None:
+                add('payment_without_transaction', **ref)
+            elif tx.voided != p.voided:
+                add('payment_and_transaction_void_differ', **ref, transaction=tx.pk, transaction_voided=tx.voided)
+            elif tx.amount != p.amount or tx.kind != Transaction.Kind.INCOME:
+                add('payment_transaction_amount_differs', **ref, transaction=tx.pk, tx_amount=tx.amount)
+
+        tx_by_commission = {t.commission_id: t for t in Transaction.objects.filter(commission__isnull=False,
+                                                                                  voided=False)}
+        for c in Commission.objects.select_related('contributor', 'project').filter(
+                status=Commission.Status.PAID).order_by('id'):
+            ref = {'commission': c.pk, 'beneficiary': c.contributor.get_username(), 'project': c.project.name,
+                   'amount': c.amount}
+            if c.approved_by_id is None:
+                add('commission_paid_without_approval', **ref, paid_at=c.paid_at)
+            elif c.approved_by_id == c.contributor_id:
+                add('commission_approved_by_beneficiary', **ref)
+            tx = tx_by_commission.get(c.pk)
+            if tx is None:
+                add('commission_paid_without_transaction', **ref)
+            elif tx.amount != c.amount:
+                add('commission_transaction_amount_differs', **ref, transaction=tx.pk, tx_amount=tx.amount)
+
+        for model, check in ((Invoice, 'invoice_number_holes'), (Quote, 'quote_number_holes')):
+            pattern = re.compile(rf'^{model.PREFIX}-(\d{{4}})-(\d+)$')
+            per_year = defaultdict(set)
+            for number in model.objects.values_list('number', flat=True):
+                m = pattern.match(number or '')
+                if m:
+                    per_year[m.group(1)].add(int(m.group(2)))
+            for year, seqs in sorted(per_year.items()):
+                missing = sorted(set(range(1, max(seqs) + 1)) - seqs)
+                if missing:
+                    add(check, year=year, missing=[f'{model.PREFIX}-{year}-{n:04d}' for n in missing])
+
+        unpaid_total = (Invoice.objects.filter(status__in=[Invoice.Status.ISSUED, Invoice.Status.PARTIAL])
+                        .aggregate(s=Coalesce(Sum(F('total') - F('amount_paid')), ZERO, output_field=money))['s'])
+        summary = {'invoices': Invoice.objects.count(), 'payments': Payment.objects.count(),
+                   'commissions': Commission.objects.count(), 'open_balance': unpaid_total,
+                   'findings': sum(len(v) for v in findings.values())}
+
+        if opts['json']:
+            self.stdout.write(json.dumps({'summary': summary, 'findings': findings}, default=str, indent=2))
+        else:
+            self.stdout.write(f"Checked {summary['invoices']} invoices, {summary['payments']} payments, "
+                              f"{summary['commissions']} commissions. Open balance {unpaid_total} DA.")
+            if not findings:
+                self.stdout.write(self.style.SUCCESS('No inconsistencies found.'))
+            for check, rows in findings.items():
+                self.stdout.write(self.style.WARNING(f'\n{check} ({len(rows)})'))
+                for row in rows:
+                    self.stdout.write('  ' + ', '.join(f'{k}={v}' for k, v in row.items()))
+        if findings:
+            raise SystemExit(3)

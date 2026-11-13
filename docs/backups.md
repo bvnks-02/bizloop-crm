@@ -58,3 +58,18 @@ The plan asks for one real restore, written down. Record each drill here.
 |---|---|---|---|---|
 | 2026-11-13 | local throwaway stack (postgres 16.6 + media volume), not the real app | made by `backup.sh` a minute before | table row and receipt file came back after `down -v` and restore into the empty stack | Claude (scripts only) |
 | _pending_ | copy of the production stack | last night's backup | log in, open yesterday's invoice and a receipt | _owner_ |
+
+## Data check before repairs (audit step 0.9)
+
+Read-only report over invoices, payments and commissions. Take a backup first, then:
+
+```bash
+cd backend
+./scripts/backup.sh
+docker compose -f docker-compose.prod.yml exec -T api python manage.py data_check          # text
+docker compose -f docker-compose.prod.yml exec -T api python manage.py data_check --json > data-check-$(date +%F).json
+```
+
+Exit 0 means clean, 3 means findings. Commissions paid before the approval step existed (step 0.5) all show
+as `commission_paid_without_approval`; that is expected history, review the list rather than treating each as
+an error. Repairs are done by hand with the owner, one record at a time, never by script.
