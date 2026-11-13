@@ -65,6 +65,7 @@ export const FR_AUDIT = {
   'Move to': 'Déplacer vers',
   "Article d'imposition": "Article d'imposition",
   "Main navigation": "Navigation principale", "Close menu": "Fermer le menu", "User menu": "Menu utilisateur", "Open menu": "Ouvrir le menu", "Clear": "Effacer", "Loading": "Chargement", "Search record…": "Rechercher un enregistrement…", "Contact sources": "Sources de contacts", "Contact statuses": "Statuts de contacts", "Activity outcomes": "Résultats d'activité", "Search name, skill…": "Rechercher nom, compétence…", "Edit account": "Modifier le compte", "Search accounts…": "Rechercher des comptes…", "Search activities…": "Rechercher des activités…", "Edit activity": "Modifier l'activité", "Edit contact": "Modifier le contact", "Search name, email, phone…": "Rechercher nom, e-mail, téléphone…", "Edit project": "Modifier le projet", "Edit task": "Modifier la tâche", "Search description, partner…": "Rechercher description, partenaire…", "Edit deal": "Modifier l'affaire", "DA": "DA", "Search number or client…": "Rechercher numéro ou client…", "PDF": "PDF", "Edit lead": "Modifier le prospect", "Search name, phone, handle…": "Rechercher nom, téléphone, pseudo…",
+  'Signed in': 'Connexion réussie', 'Wrong password': 'Mot de passe erroné', 'Locked out': 'Compte verrouillé', 'Sign-in': 'Connexion', Details: 'Détails', login: 'connexion',
 };
 
 export const AR_AUDIT = {
@@ -132,4 +133,5 @@ export const AR_AUDIT = {
   'Move to': 'نقل إلى',
   "Article d'imposition": 'رقم المادة الضريبية', Contribution: 'مساهمة',
   "Main navigation": "التنقل الرئيسي", "Close menu": "إغلاق القائمة", "User menu": "قائمة المستخدم", "Open menu": "فتح القائمة", "Clear": "مسح", "Loading": "جارٍ التحميل", "Search record…": "ابحث عن سجل…", "Contact sources": "مصادر جهات الاتصال", "Contact statuses": "حالات جهات الاتصال", "Activity outcomes": "نتائج الأنشطة", "Search name, skill…": "ابحث بالاسم أو المهارة…", "Edit account": "تعديل الحساب", "Search accounts…": "ابحث في الحسابات…", "Search activities…": "ابحث في الأنشطة…", "Edit activity": "تعديل النشاط", "Edit contact": "تعديل جهة الاتصال", "Search name, email, phone…": "ابحث بالاسم أو البريد أو الهاتف…", "Edit project": "تعديل المشروع", "Edit task": "تعديل المهمة", "Search description, partner…": "ابحث بالوصف أو الشريك…", "Edit deal": "تعديل الصفقة", "DA": "دج", "Search number or client…": "ابحث بالرقم أو العميل…", "PDF": "PDF", "Edit lead": "تعديل العميل المحتمل", "Search name, phone, handle…": "ابحث بالاسم أو الهاتف أو المعرّف…",
+  'Signed in': 'تسجيل دخول ناجح', 'Wrong password': 'كلمة مرور خاطئة', 'Locked out': 'الحساب مقفل', 'Sign-in': 'تسجيل الدخول', Details: 'التفاصيل', login: 'دخول',
 };
