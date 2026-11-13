@@ -230,7 +230,8 @@ class InvoiceSerializer(DocumentSerializer):
         model = Invoice
         fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'quote',
                   'project', 'project_name', 'status', 'issue_date', 'due_date', 'discount', 'tax_rate', 'notes',
-                  'subtotal', 'total', 'amount_paid', 'balance_due', 'lines', 'payments', 'created_at']
+                  'subtotal', 'total', 'amount_paid', 'balance_due', 'lines', 'payments', 'seller', 'buyer',
+                  'created_at']
         # Status only moves through the issue/void actions and payments (audit B4-01).
         read_only_fields = ['number', 'status', 'subtotal', 'total', 'amount_paid', 'created_at']
 

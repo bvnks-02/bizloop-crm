@@ -30,6 +30,14 @@ class Account(models.Model):
     website = models.URLField("Website", blank=True, null=True)
     address = models.CharField(max_length=255, blank=True, default='')
     city = models.CharField(max_length=80, blank=True, default='')
+    # Buyer identity printed on quotes and invoices (audit B3-01, F4-06).
+    legal_name = models.CharField(max_length=200, blank=True, default='',
+                                  help_text='Raison sociale, if different from the name')
+    nif = models.CharField('NIF', max_length=30, blank=True, default='')
+    nis = models.CharField('NIS', max_length=30, blank=True, default='')
+    rc = models.CharField('RC', max_length=40, blank=True, default='')
+    ai = models.CharField("Article d'imposition", max_length=30, blank=True, default='')
+    billing_address = models.TextField(blank=True, default='', help_text='Leave empty to use the address')
     description = models.TextField(blank=True, null=True)
     owner = models.ForeignKey(User, related_name='owned_accounts', on_delete=models.SET_NULL, null=True,
                               blank=True)

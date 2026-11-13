@@ -20,7 +20,7 @@ from notifications.service import notify
 
 from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, Service
 from .pdf import render_document
-from .services import record_payment
+from .services import buyer_block, record_payment, seller_block
 from .serializers import (CampaignSerializer, DealSerializer, InvoiceSerializer, LeadConvertSerializer,
                           LeadSerializer, PaymentSerializer, QuoteSerializer, ServiceSerializer)
 
@@ -293,7 +293,9 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
             inv.issue_date = timezone.localdate()
             if not inv.due_date or inv.due_date < inv.issue_date:
                 inv.due_date = inv.issue_date + timedelta(days=CompanySettings.load().payment_terms_days)
-            inv.save(update_fields=['status', 'issue_date', 'due_date', 'number'])
+            inv.seller = seller_block(CompanySettings.load())
+            inv.buyer = buyer_block(inv.account)
+            inv.save(update_fields=['status', 'issue_date', 'due_date', 'number', 'seller', 'buyer'])
             record(request.user, AuditLog.Action.UPDATE, inv, diff(before, snapshot(inv)))
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 

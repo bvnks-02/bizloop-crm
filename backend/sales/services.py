@@ -47,3 +47,18 @@ def changed_fields(instance, attrs):
         elif getattr(instance, name) != value:
             out.append(name)
     return out
+
+
+SELLER_FIELDS = ['legal_name', 'trade_name', 'legal_form', 'capital', 'address', 'phone', 'email', 'website', 'nif',
+                 'nis', 'rc', 'ai', 'bank_name', 'rib', 'ccp', 'tax_exemption_text', 'legal_footer']
+
+
+def seller_block(company):
+    return {f: getattr(company, f) for f in SELLER_FIELDS}
+
+
+def buyer_block(account):
+    return {'name': account.legal_name or account.name, 'address': account.billing_address or
+            ', '.join(v for v in (account.address, account.city) if v),
+            'nif': account.nif, 'nis': account.nis, 'rc': account.rc, 'ai': account.ai,
+            'email': account.email or '', 'phone': account.phone or ''}

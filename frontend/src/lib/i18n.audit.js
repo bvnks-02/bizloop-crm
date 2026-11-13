@@ -27,6 +27,8 @@ export const FR_AUDIT = {
     'Imprimé sur chaque devis et facture. Faites valider les mentions légales par votre comptable.',
   Logo: 'Logo', 'No logo': 'Pas de logo', 'Upload logo': 'Importer le logo', 'PNG or JPEG, under 1 MB': 'PNG ou JPEG, moins de 1 Mo',
   Save: 'Enregistrer', Saved: 'Enregistré',
+  'Billing address': 'Adresse de facturation', 'If different from the name': 'Si différente du nom',
+  'Leave empty to use the address': "Laisser vide pour utiliser l'adresse",
 };
 
 export const AR_AUDIT = {
@@ -57,5 +59,8 @@ export const AR_AUDIT = {
     'تُطبع على كل عرض سعر وفاتورة. تحقّق من البيانات القانونية مع المحاسب.',
   Logo: 'الشعار', 'No logo': 'لا يوجد شعار', 'Upload logo': 'رفع الشعار', 'PNG or JPEG, under 1 MB': 'PNG أو JPEG، أقل من 1 ميغابايت',
   Save: 'حفظ', Saved: 'تم الحفظ',
+  'Billing address': 'عنوان الفوترة', 'If different from the name': 'إذا كان مختلفًا عن الاسم',
+  'Leave empty to use the address': 'اتركه فارغًا لاستخدام العنوان',
 };
+
 

@@ -16,13 +16,17 @@ class AccountSerializer(RoleFieldsMixin, serializers.ModelSerializer):
 
     class Meta:
         model = Account
-        fields = ['id', 'name', 'email', 'phone', 'industry', 'website', 'address', 'city', 'description',
+        fields = ['id', 'name', 'email', 'phone', 'industry', 'website', 'address', 'city', 'legal_name', 'nif',
+                  'nis', 'rc', 'ai', 'billing_address', 'description',
                   'owner', 'owner_detail', 'createdBy', 'createdAt', 'updatedAt', 'isActive',
                   'contacts_count', 'activities_count', 'last_activity', 'open_deals_value']
         read_only_fields = ['createdAt', 'updatedAt']
 
+    LEGAL_FIELDS = {'legal_name', 'nif', 'nis', 'rc', 'ai', 'billing_address'}
+
     def restricted_fields(self, user):
-        return set() if has_role(user, SALES_READ_ROLES) else {'open_deals_value'}
+        # Billing identity and pipeline value are for sales and finance only.
+        return set() if has_role(user, SALES_READ_ROLES) else {'open_deals_value'} | self.LEGAL_FIELDS
 
 
 class ContactSerializer(serializers.ModelSerializer):

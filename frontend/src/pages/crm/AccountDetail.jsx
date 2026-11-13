@@ -46,6 +46,16 @@ export default function AccountDetail() {
                 [t('Owner'), a.owner_detail?.name], [t('Created'), date(a.createdAt)],
                 [t('Last activity'), relative(a.last_activity)], can('sales') && [t('Open deals'), money(a.open_deals_value || 0)],
               ]} />
+              {can('sales') && (a.legal_name || a.nif || a.nis || a.rc || a.ai || a.billing_address) && (
+                <div className="border-t border-ink-100 dark:border-ink-800 pt-3">
+                  <DescList items={[
+                    a.legal_name && [t('Legal name'), a.legal_name],
+                    a.nif && ['NIF', <span key="nif" dir="ltr">{a.nif}</span>], a.nis && ['NIS', <span key="nis" dir="ltr">{a.nis}</span>],
+                    a.rc && ['RC', <span key="rc" dir="ltr">{a.rc}</span>], a.ai && ["Article d'imposition", <span key="ai" dir="ltr">{a.ai}</span>],
+                    a.billing_address && [t('Billing address'), <span key="ba" className="whitespace-pre-line">{a.billing_address}</span>],
+                  ]} />
+                </div>
+              )}
               {a.description && <p className="whitespace-pre-line border-t border-ink-100 dark:border-ink-800 pt-3 text-ink-600 dark:text-ink-300">{a.description}</p>}
             </div>
           </Card>

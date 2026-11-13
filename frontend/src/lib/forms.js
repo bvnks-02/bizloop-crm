@@ -29,6 +29,13 @@ export function useForms() {
       { name: 'owner', label: 'Owner', type: 'select', options: users },
       { name: 'isActive', label: 'Active', type: 'checkbox', default: true },
       { name: 'description', label: 'Description', type: 'textarea', span: 2 },
+      // Billing identity printed on quotes and invoices (audit B3-01); sales and finance only.
+      { name: 'legal_name', label: 'Legal name', span: 2, hint: 'If different from the name', show: () => can('sales') },
+      { name: 'nif', label: 'NIF', show: () => can('sales') },
+      { name: 'nis', label: 'NIS', show: () => can('sales') },
+      { name: 'rc', label: 'RC', show: () => can('sales') },
+      { name: 'ai', label: "Article d'imposition", show: () => can('sales') },
+      { name: 'billing_address', label: 'Billing address', type: 'textarea', rows: 2, span: 2, hint: 'Leave empty to use the address', show: () => can('sales') },
     ],
     contact: [
       { name: 'first_name', label: 'First name' },

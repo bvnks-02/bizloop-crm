@@ -250,6 +250,9 @@ class Invoice(DocumentBase):
                                 related_name='invoices')
     due_date = models.DateField(null=True, blank=True)
     amount_paid = models.DecimalField(**MONEY, default=ZERO, editable=False)
+    # Seller and buyer identity frozen at issue, so a reprint matches what the client received.
+    seller = models.JSONField(default=dict, blank=True, editable=False)
+    buyer = models.JSONField(default=dict, blank=True, editable=False)
 
     class Meta(DocumentBase.Meta):
         pass
