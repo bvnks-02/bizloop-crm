@@ -68,8 +68,8 @@ Assign everyone else's role in **Team** afterwards.
 The `api` container runs migrations, `collectstatic` and `bootstrap` (default categories, services, lookups and the first
 CEO from `BIZLOOP_CEO_*`) on every start. All three are idempotent.
 
-Backups: `docker compose -f docker-compose.prod.yml exec db pg_dump -U $POSTGRES_USER $POSTGRES_DB | gzip > backup.sql.gz`
-plus the `media` volume (receipts).
+Backups: `scripts/backup.sh` (database + media, nightly via `/etc/cron.d/bizloop-backup`, copied off the server to
+`BACKUP_REMOTE`) and `scripts/restore.sh <folder>`. Procedure and drill log: `../docs/backups.md`.
 
 ### Telegram
 

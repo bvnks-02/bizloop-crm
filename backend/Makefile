@@ -34,5 +34,5 @@ migrate: ## Run migrations in production
 shell: ## Django shell in production
 	$(COMPOSE_PROD) exec api python manage.py shell
 
-backup: ## Dump the database to backups/
-	mkdir -p backups && $(COMPOSE_PROD) exec -T db sh -c 'pg_dump -U $$POSTGRES_USER $$POSTGRES_DB' | gzip > backups/bizloop-$$(date +%F-%H%M).sql.gz
+backup: ## Back up the database and media to backups/ (same as the nightly cron)
+	./scripts/backup.sh
