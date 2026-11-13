@@ -125,9 +125,15 @@ class DocumentSerializer(serializers.ModelSerializer):
             for i, l in enumerate(lines)])
         doc.recalculate()
 
+    def apply_defaults(self, validated, company):
+        if 'tax_rate' not in validated:
+            validated['tax_rate'] = company.default_tax_rate  # audit V1-19
+
     @transaction.atomic
     def create(self, validated):
+        from core.models import CompanySettings
         lines = validated.pop('lines')
+        self.apply_defaults(validated, CompanySettings.load())
         doc = self.Meta.model.objects.create(**validated)
         self._save_lines(doc, lines)
         return doc
@@ -164,6 +170,14 @@ class QuoteSerializer(DocumentSerializer):
         Quote.Status.REJECTED: set(),
     }
     EDITABLE_AFTER_SEND = {'notes', 'valid_until', 'status'}
+
+    def apply_defaults(self, validated, company):
+        super().apply_defaults(validated, company)
+        if not validated.get('valid_until') and company.quote_validity_days:
+            from datetime import timedelta
+            from django.utils import timezone
+            start = validated.get('issue_date') or timezone.localdate()
+            validated['valid_until'] = start + timedelta(days=company.quote_validity_days)
 
     def validate_status(self, value):
         if self.instance is None:

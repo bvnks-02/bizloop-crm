@@ -40,10 +40,10 @@ export default function DocumentDetail({ kind }) {
   return (
     <div className="space-y-6">
       <PageHeader back={<BackLink to={`/${kind}`} label={isQuote ? 'Quotes' : 'Invoices'} />}
-        title={<span className="flex items-center gap-3">{doc.number}<StatusBadge value={doc.status} list={statuses} /></span>}
+        title={<span className="flex items-center gap-3">{doc.number || t('Draft')}<StatusBadge value={doc.status} list={statuses} /></span>}
         subtitle={doc.account_name}
         actions={<>
-          <Button variant="secondary" icon={Download} onClick={() => download(`/${kind}/${id}/pdf/`, undefined, `${doc.number}.pdf`)}>PDF</Button>
+          <Button variant="secondary" icon={Download} onClick={() => download(`/${kind}/${id}/pdf/`, undefined, `${doc.number || `draft-${doc.id}`}.pdf`)}>PDF</Button>
           {doc.status === 'DRAFT' && <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>{t('Edit')}</Button>}
           {isQuote && doc.status === 'DRAFT' && <Button icon={Send} onClick={() => run(setStatus.mutateAsync('SENT'), 'Marked as sent')}>{t('Mark as sent')}</Button>}
           {isQuote && ['SENT', 'ACCEPTED'].includes(doc.status) && (

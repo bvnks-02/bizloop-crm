@@ -146,7 +146,8 @@ class Service(models.Model):
 
 class DocumentBase(models.Model):
     """Shared fields for quotes and invoices."""
-    number = models.CharField(max_length=30, unique=True, blank=True)
+    # Empty (NULL) while an invoice is a draft; assigned by sales.numbering (audit B4-05).
+    number = models.CharField(max_length=30, unique=True, null=True, blank=True)
     account = models.ForeignKey('crmapp.Account', on_delete=models.PROTECT, related_name='+')
     contact = models.ForeignKey('crmapp.Contact', null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     deal = models.ForeignKey(Deal, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
@@ -160,14 +161,18 @@ class DocumentBase(models.Model):
     created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
 
-    PREFIX = 'DOC'
+    SERIES = None          # counter key in DocumentCounter
+    PREFIX_SETTING = None  # CompanySettings field holding the printed prefix
 
     class Meta:
         abstract = True
         ordering = ['-issue_date', '-id']
 
     def __str__(self):
-        return self.number
+        return self.number or f'Draft #{self.pk}'
+
+    def needs_number(self):
+        return True
 
     def recalculate(self, save=True):
         subtotal = self.lines.aggregate(s=Sum(models.F('quantity') * models.F('unit_price'),
@@ -179,14 +184,14 @@ class DocumentBase(models.Model):
             type(self).objects.filter(pk=self.pk).update(subtotal=self.subtotal, total=self.total)
 
     def save(self, *args, **kwargs):
-        if not self.number:
+        if not self.number and self.needs_number():
+            from core.models import CompanySettings
+
+            from .numbering import allocate
             with transaction.atomic():
+                prefix = getattr(CompanySettings.load(), self.PREFIX_SETTING)
                 year = (self.issue_date or timezone.localdate()).year
-                prefix = f'{self.PREFIX}-{year}-'
-                last = (type(self).objects.select_for_update().filter(number__startswith=prefix)
-                        .order_by('-number').values_list('number', flat=True).first())
-                seq = int(last.rsplit('-', 1)[1]) + 1 if last else 1
-                self.number = f'{prefix}{seq:04d}'
+                self.number = allocate(type(self), self.SERIES, prefix, year)
                 return super().save(*args, **kwargs)
         return super().save(*args, **kwargs)
 
@@ -216,7 +221,8 @@ class Quote(DocumentBase):
         REJECTED = 'REJECTED', 'Rejected'
         EXPIRED = 'EXPIRED', 'Expired'
 
-    PREFIX = 'Q'
+    SERIES = 'quote'
+    PREFIX_SETTING = 'quote_prefix'
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
     valid_until = models.DateField(null=True, blank=True)
 
@@ -236,7 +242,8 @@ class Invoice(DocumentBase):
         PAID = 'PAID', 'Paid'
         VOID = 'VOID', 'Void'
 
-    PREFIX = 'INV'
+    SERIES = 'invoice'
+    PREFIX_SETTING = 'invoice_prefix'
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
     quote = models.ForeignKey(Quote, null=True, blank=True, on_delete=models.SET_NULL, related_name='invoices')
     project = models.ForeignKey('delivery.Project', null=True, blank=True, on_delete=models.SET_NULL,
@@ -246,6 +253,9 @@ class Invoice(DocumentBase):
 
     class Meta(DocumentBase.Meta):
         pass
+
+    def needs_number(self):
+        return self.status != self.Status.DRAFT
 
     @property
     def balance_due(self):
@@ -294,4 +304,17 @@ class Payment(models.Model):
         ordering = ['-date', '-id']
 
     def __str__(self):
-        return f'{self.amount} DA → {self.invoice.number}'
+        return f'{self.amount} DA → {self.invoice}'
+
+
+class DocumentCounter(models.Model):
+    """Last number used per document series and year. Rows are locked while a number is taken."""
+    series = models.CharField(max_length=20)
+    year = models.PositiveSmallIntegerField()
+    last = models.PositiveIntegerField(default=0)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=['series', 'year'], name='uniq_counter_series_year')]
+
+    def __str__(self):
+        return f'{self.series} {self.year}: {self.last}'

@@ -82,8 +82,8 @@ class SalesFlowTests(BizloopTestCase):
 
     def test_invoice_numbers_are_sequential(self):
         acc = Account.objects.create(name='A')
-        a = Invoice.objects.create(account=acc)
-        b = Invoice.objects.create(account=acc)
+        a = Invoice.objects.create(account=acc, status='ISSUED')
+        b = Invoice.objects.create(account=acc, status='ISSUED')
         year = timezone.localdate().year
         self.assertEqual(a.number, f'INV-{year}-0001')
         self.assertEqual(b.number, f'INV-{year}-0002')

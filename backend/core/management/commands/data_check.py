@@ -95,17 +95,19 @@ class Command(BaseCommand):
             elif tx.amount != c.amount:
                 add('commission_transaction_amount_differs', **ref, transaction=tx.pk, tx_amount=tx.amount)
 
+        number_re = re.compile(r'^([A-Z]+)-(\d{4})-(\d+)$')
         for model, check in ((Invoice, 'invoice_number_holes'), (Quote, 'quote_number_holes')):
-            pattern = re.compile(rf'^{model.PREFIX}-(\d{{4}})-(\d+)$')
             per_year = defaultdict(set)
-            for number in model.objects.values_list('number', flat=True):
-                m = pattern.match(number or '')
+            prefix_of = {}
+            for number in model.objects.exclude(number__isnull=True).values_list('number', flat=True):
+                m = number_re.match(number)
                 if m:
-                    per_year[m.group(1)].add(int(m.group(2)))
+                    per_year[m.group(2)].add(int(m.group(3)))
+                    prefix_of[m.group(2)] = m.group(1)
             for year, seqs in sorted(per_year.items()):
                 missing = sorted(set(range(1, max(seqs) + 1)) - seqs)
                 if missing:
-                    add(check, year=year, missing=[f'{model.PREFIX}-{year}-{n:04d}' for n in missing])
+                    add(check, year=year, missing=[f'{prefix_of[year]}-{year}-{n:04d}' for n in missing])
 
         unpaid_total = (Invoice.objects.filter(status__in=[Invoice.Status.ISSUED, Invoice.Status.PARTIAL])
                         .aggregate(s=Coalesce(Sum(F('total') - F('amount_paid')), ZERO, output_field=money))['s'])

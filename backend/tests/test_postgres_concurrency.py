@@ -51,3 +51,41 @@ class ConcurrentPaymentTests(APITransactionTestCase):
         self.invoice.refresh_from_db()
         self.assertEqual(self.invoice.amount_paid, Decimal('15000.00'))
         self.assertEqual(Transaction.objects.filter(payment__invoice=self.invoice).count(), 1)
+
+
+@unittest.skipUnless(settings.IS_POSTGRES, 'needs PostgreSQL row locks')
+class ConcurrentIssueTests(APITransactionTestCase):
+    """Two invoices issued at the same moment get consecutive, distinct numbers (audit B4-05)."""
+
+    def setUp(self):
+        call_command('bootstrap', verbosity=0)
+        self.user = User.objects.create_user(username='sales', password='x')
+        Profile.objects.filter(user=self.user).update(role=Role.SALES)
+        acc = Account.objects.create(name='Client')
+        self.drafts = []
+        for _ in range(4):
+            inv = Invoice.objects.create(account=acc)
+            InvoiceLine.objects.create(invoice=inv, description='x', quantity=1, unit_price=Decimal('100'))
+            inv.recalculate()
+            self.drafts.append(inv.pk)
+
+    def _issue(self, pk, results, barrier):
+        client = APIClient()
+        client.force_authenticate(User.objects.get(pk=self.user.pk))
+        barrier.wait()
+        try:
+            r = client.post(f'/api/invoices/{pk}/issue/')
+            results.append((r.status_code, r.data.get('number')))
+        finally:
+            connection.close()
+
+    def test_parallel_issues_get_consecutive_numbers(self):
+        results, barrier = [], threading.Barrier(len(self.drafts))
+        threads = [threading.Thread(target=self._issue, args=(pk, results, barrier)) for pk in self.drafts]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join()
+        self.assertEqual({code for code, _ in results}, {200})
+        seqs = sorted(int(n.rsplit('-', 1)[1]) for _, n in results)
+        self.assertEqual(seqs, [1, 2, 3, 4])

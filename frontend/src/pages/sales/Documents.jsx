@@ -25,7 +25,7 @@ export default function Documents({ kind }) {
       <DataTable path={`/${kind}/`} exportName={isQuote ? undefined : 'invoices'} rowLink={(r) => `/${kind}/${r.id}`}
         searchPlaceholder="Search number or client…" filters={[{ name: 'status', label: 'Status', options: statuses }]}
         columns={[
-          { key: 'number', label: 'Number', render: (r) => <span className="font-semibold text-ink-900 dark:text-white">{r.number}</span> },
+          { key: 'number', label: 'Number', render: (r) => <span className="font-semibold text-ink-900 dark:text-white">{r.number || t('Draft')}</span> },
           { key: 'account_name', label: 'Client' },
           { key: 'issue_date', label: 'Date', hideOnMobile: true, render: (r) => date(r.issue_date) },
           !isQuote && { key: 'due_date', label: 'Due', hideOnMobile: true, render: (r) => date(r.due_date) },

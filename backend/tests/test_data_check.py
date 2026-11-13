@@ -43,7 +43,7 @@ class DataCheckTests(BizloopTestCase):
         q = Quote.objects.create(account=acc, status='ACCEPTED')
         Invoice.objects.create(account=acc, quote=q, status='DRAFT')
         Invoice.objects.create(account=acc, quote=q, status='DRAFT')
-        Invoice.objects.filter(number__endswith='-0003').delete()                # hole in the series
+        Invoice.objects.create(account=acc, status='ISSUED', number=f'INV-{inv.issue_date.year}-0009')  # hole
         project = Project.objects.create(name='P', owner=self.users[Role.COO])
         Commission.objects.create(project=project, contributor=self.users[Role.SALES], status='PAID',
                                   basis='FIXED', fixed_amount=Decimal('5'))
@@ -57,9 +57,7 @@ class DataCheckTests(BizloopTestCase):
                       'commission_paid_without_approval', 'commission_paid_without_transaction',
                       'invoice_number_holes']:
             self.assertIn(check, found)
-        # The quote's second invoice was deleted to make the hole, so add a fresh pair for this check.
-        Invoice.objects.create(account=acc, quote=q, status='ISSUED')
-        self.assertIn('quote_with_several_invoices', run_check()[1]['findings'])
+        self.assertIn('quote_with_several_invoices', found)
         after = list(Invoice.objects.values_list('id', 'total', 'amount_paid', 'status').order_by('id'))
         self.assertEqual(before, after[:len(before)])
         self.assertEqual(Transaction.objects.count(), 0)

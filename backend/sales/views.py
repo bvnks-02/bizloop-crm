@@ -1,13 +1,17 @@
+from datetime import timedelta
+
 from django.db import transaction
 from django.db.models import Count, Prefetch, Q, Sum
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from core.audit import AuditLog, AuditMixin, audited_update, record, snapshot
+from core.audit import AuditLog, AuditMixin, audited_update, diff, record, snapshot
 from core.csvio import CSVExportMixin, CSVImportMixin
+from core.models import CompanySettings
 from core.permissions import CatalogPermission, FinancePermission, SalesPermission
 from core.scoping import check_branch_write, scope_sales
 from crmapp.models import Account, Contact
@@ -194,7 +198,7 @@ class PDFMixin:
         doc = self.get_object()
         data = render_document(doc, self.pdf_kind)
         resp = HttpResponse(data, content_type='application/pdf')
-        resp['Content-Disposition'] = f'inline; filename="{doc.number}.pdf"'
+        resp['Content-Disposition'] = f'inline; filename="{doc.number or f"draft-{doc.pk}"}.pdf"'
         return resp
 
 
@@ -283,9 +287,14 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
             if not inv.lines.exists() or inv.total <= 0:
                 return Response({'detail': 'An invoice needs at least one line and a total above zero.'},
                                 status=400)
+            # The date and number are fixed now, so the series stays in date order (audit B4-05).
+            before = snapshot(inv)
             inv.status = Invoice.Status.ISSUED
-            inv.save(update_fields=['status'])
-            record(request.user, AuditLog.Action.UPDATE, inv, {'status': ['DRAFT', 'ISSUED']})
+            inv.issue_date = timezone.localdate()
+            if not inv.due_date or inv.due_date < inv.issue_date:
+                inv.due_date = inv.issue_date + timedelta(days=CompanySettings.load().payment_terms_days)
+            inv.save(update_fields=['status', 'issue_date', 'due_date', 'number'])
+            record(request.user, AuditLog.Action.UPDATE, inv, diff(before, snapshot(inv)))
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
     @action(detail=True, methods=['post'])

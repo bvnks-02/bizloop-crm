@@ -15,6 +15,18 @@ export const FR_AUDIT = {
   'Commission cancelled': 'Commission annulée',
   'Contributor shares per project. Sales proposes, the CEO approves and pays; paying records an expense.':
     'Parts des contributeurs par projet. Les Ventes proposent, le CEO approuve et paie ; le paiement est enregistré comme dépense.',
+  // 1.1 company settings
+  Company: 'Entreprise', Identity: 'Identité', 'Legal name': 'Raison sociale', 'Trade name': 'Nom commercial',
+  'Legal form': 'Forme juridique', 'Share capital': 'Capital social', 'Legal identifiers': 'Identifiants fiscaux',
+  'Payment details': 'Coordonnées de paiement', Bank: 'Banque', Documents: 'Documents',
+  'Default tax %': 'TVA par défaut (%)', 'Text when no tax applies': 'Mention en cas d’exonération de TVA',
+  'Payment terms (days)': 'Délai de paiement (jours)', 'Quote validity (days)': 'Validité des devis (jours)',
+  'Document language': 'Langue des documents', 'Invoice prefix': 'Préfixe des factures',
+  'Quote prefix': 'Préfixe des devis', 'Credit note prefix': 'Préfixe des avoirs', 'Legal footer': 'Pied de page légal',
+  'Printed on every quote and invoice. Confirm the legal mentions with your accountant.':
+    'Imprimé sur chaque devis et facture. Faites valider les mentions légales par votre comptable.',
+  Logo: 'Logo', 'No logo': 'Pas de logo', 'Upload logo': 'Importer le logo', 'PNG or JPEG, under 1 MB': 'PNG ou JPEG, moins de 1 Mo',
+  Save: 'Enregistrer', Saved: 'Enregistré',
 };
 
 export const AR_AUDIT = {
@@ -33,4 +45,17 @@ export const AR_AUDIT = {
   'Commission cancelled': 'تم إلغاء العمولة',
   'Contributor shares per project. Sales proposes, the CEO approves and pays; paying records an expense.':
     'حصص المساهمين في كل مشروع. المبيعات تقترح، والمدير العام يوافق ويدفع؛ ويُسجَّل الدفع كمصروف.',
+  // 1.1 company settings
+  Company: 'الشركة', Identity: 'الهوية', 'Legal name': 'الاسم القانوني', 'Trade name': 'الاسم التجاري',
+  'Legal form': 'الشكل القانوني', 'Share capital': 'رأس المال', 'Legal identifiers': 'المعرّفات الجبائية',
+  'Payment details': 'معلومات الدفع', Bank: 'البنك', Documents: 'المستندات',
+  'Default tax %': 'الضريبة الافتراضية (%)', 'Text when no tax applies': 'عبارة الإعفاء من الرسم',
+  'Payment terms (days)': 'أجل الدفع (أيام)', 'Quote validity (days)': 'صلاحية عروض الأسعار (أيام)',
+  'Document language': 'لغة المستندات', 'Invoice prefix': 'بادئة الفواتير',
+  'Quote prefix': 'بادئة عروض الأسعار', 'Credit note prefix': 'بادئة الإشعارات الدائنة', 'Legal footer': 'التذييل القانوني',
+  'Printed on every quote and invoice. Confirm the legal mentions with your accountant.':
+    'تُطبع على كل عرض سعر وفاتورة. تحقّق من البيانات القانونية مع المحاسب.',
+  Logo: 'الشعار', 'No logo': 'لا يوجد شعار', 'Upload logo': 'رفع الشعار', 'PNG or JPEG, under 1 MB': 'PNG أو JPEG، أقل من 1 ميغابايت',
+  Save: 'حفظ', Saved: 'تم الحفظ',
 };
+

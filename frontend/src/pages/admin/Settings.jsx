@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { LANGUAGES } from '../../lib/choices';
 import { useList, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import CompanySettings from './CompanySettings';
 
 function LookupList({ title, path, editable, deletable }) {
   const { t } = useI18n();
@@ -91,6 +92,7 @@ export default function Settings() {
           </div>
         </Card>
       </div>
+      {can('ceo') && <CompanySettings />}
       <h2 className="font-display text-lg font-bold">{t('Lists')}</h2>
       <div className="grid gap-6 lg:grid-cols-3">
         <LookupList title="Contact sources" path="/contact-sources/" editable={lookupsEditable} deletable={can('ceo')} />
