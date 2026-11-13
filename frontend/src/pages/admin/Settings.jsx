@@ -1,11 +1,12 @@
-import { Plus, Send, Trash2 } from 'lucide-react';
+import { LogOut, Plus, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Button, Card, CardHeader, ErrorBox, Field, IconButton, Input, PageHeader, Select, useToast } from '../../components/ui';
+import { Badge, Button, Card, CardHeader, Field, IconButton, Input, PageHeader, Select, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { LANGUAGES } from '../../lib/choices';
 import { useList, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import ChangePasswordForm from '../../components/ChangePassword';
 import CompanySettings from './CompanySettings';
 
 function LookupList({ title, path, editable, deletable }) {
@@ -36,10 +37,8 @@ function LookupList({ title, path, editable, deletable }) {
 
 export default function Settings() {
   const { t, lang, setLang } = useI18n();
-  const { user, refresh, can } = useAuth();
+  const { user, refresh, can, logout } = useAuth();
   const toast = useToast();
-  const [pw, setPw] = useState({ current_password: '', new_password: '' });
-  const changePw = useSave(() => api.post('/auth/change-password/', pw));
   const voice = useList('/voice/status/');
   const savePref = async (patch) => {
     await api.patch('/auth/me/', { profile: patch });
@@ -76,12 +75,13 @@ export default function Settings() {
         </Card>
         <Card>
           <CardHeader title={t('Change password')} />
-          <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); changePw.mutateAsync().then(() => { toast(t('Password changed')); setPw({ current_password: '', new_password: '' }); }).catch(() => {}); }}>
-            <ErrorBox error={changePw.error} />
-            <Field label={t('Current password')}><Input type="password" autoComplete="current-password" value={pw.current_password} onChange={(e) => setPw({ ...pw, current_password: e.target.value })} /></Field>
-            <Field label={t('New password')} hint={t('At least 10 characters, not only numbers')}><Input type="password" autoComplete="new-password" value={pw.new_password} onChange={(e) => setPw({ ...pw, new_password: e.target.value })} /></Field>
-            <Button type="submit" loading={changePw.isPending}>{t('Change password')}</Button>
-          </form>
+          <div className="space-y-5 p-5">
+            <ChangePasswordForm />
+            <div className="border-t border-ink-100 pt-4 dark:border-ink-800">
+              <p className="mb-3 text-sm text-ink-600 dark:text-ink-300">{t('Lost a phone or signed in on a shared computer? End every session, including this one.')}</p>
+              <Button variant="secondary" icon={LogOut} onClick={() => logout({ everywhere: true })}>{t('Sign out everywhere')}</Button>
+            </div>
+          </div>
         </Card>
         <Card>
           <CardHeader title={t('Voice input')} />

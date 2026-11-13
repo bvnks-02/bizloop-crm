@@ -138,7 +138,7 @@ function UserMenu() {
           <Link to="/profile" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-ink-50 dark:hover:bg-ink-800"><UserRound size={16} /> {t('Profile')}</Link>
           <Link to="/settings" onClick={() => setOpen(false)} className="flex items-center gap-2 px-4 py-2 text-sm hover:bg-ink-50 dark:hover:bg-ink-800"><Settings size={16} /> {t('Settings')}</Link>
           <button type="button" onClick={toggleDark} className="flex w-full items-center gap-2 px-4 py-2 text-sm hover:bg-ink-50 dark:hover:bg-ink-800">{dark ? <Sun size={16} /> : <Moon size={16} />} {t('Dark mode')}</button>
-          <button type="button" onClick={logout} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-ink-50 dark:hover:bg-ink-800"><LogOut size={16} /> {t('Sign out')}</button>
+          <button type="button" onClick={() => logout()} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-ink-50 dark:hover:bg-ink-800"><LogOut size={16} /> {t('Sign out')}</button>
         </div>
       )}
     </div>

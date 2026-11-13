@@ -51,6 +51,13 @@ export const FR_AUDIT = {
   'Nothing is recorded for this period. Give a reason.': 'Rien n\'est enregistré pour cette période. Indiquez un motif.',
   'When a subscription or rent falls due it waits here until you confirm it was paid. Budgets warn you before you overspend.':
     'Quand un abonnement ou un loyer arrive à échéance, il attend ici que vous confirmiez le paiement. Les budgets vous préviennent avant un dépassement.',
+  // 1.9 sessions
+  'Choose your own password': 'Choisissez votre propre mot de passe',
+  'Your password was set by someone else. Enter it once more, then pick one only you know.':
+    "Votre mot de passe a été défini par quelqu'un d'autre. Saisissez-le une dernière fois, puis choisissez-en un que vous seul connaissez.",
+  'Sign out everywhere': 'Se déconnecter partout',
+  'Lost a phone or signed in on a shared computer? End every session, including this one.':
+    'Téléphone perdu ou connexion sur un ordinateur partagé ? Mettez fin à toutes les sessions, y compris celle-ci.',
 };
 
 export const AR_AUDIT = {
@@ -104,4 +111,11 @@ export const AR_AUDIT = {
   'Nothing is recorded for this period. Give a reason.': 'لن يُسجَّل شيء لهذه الفترة. اذكر السبب.',
   'When a subscription or rent falls due it waits here until you confirm it was paid. Budgets warn you before you overspend.':
     'عندما يحين موعد اشتراك أو إيجار ينتظر هنا حتى تؤكد أنه دُفع. تنبهك الميزانيات قبل تجاوزها.',
+  // 1.9 sessions
+  'Choose your own password': 'اختر كلمة مرور خاصة بك',
+  'Your password was set by someone else. Enter it once more, then pick one only you know.':
+    'كلمة مرورك حددها شخص آخر. أدخلها مرة أخيرة، ثم اختر كلمة لا يعرفها أحد غيرك.',
+  'Sign out everywhere': 'تسجيل الخروج من كل الأجهزة',
+  'Lost a phone or signed in on a shared computer? End every session, including this one.':
+    'فقدت هاتفك أو سجلت الدخول من حاسوب مشترك؟ أنهِ كل الجلسات، بما فيها هذه.',
 };

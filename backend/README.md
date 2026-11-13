@@ -66,7 +66,17 @@ It upgrades a copy of the old database to the current schema, loads it into Post
 Assign everyone else's role in **Team** afterwards.
 
 The `api` container runs migrations, `collectstatic` and `bootstrap` (default categories, services, lookups and the first
-CEO from `BIZLOOP_CEO_*`) on every start. All three are idempotent.
+CEO from `BIZLOOP_CEO_*`) on every start. All three are idempotent. The first CEO must choose a new password at first
+sign-in; then delete `BIZLOOP_CEO_PASSWORD` from `.env`.
+
+Accounts and sign-in:
+
+- New accounts and passwords reset from **Team** must be replaced by their owner at the next sign-in.
+- Changing a password, deactivating someone, or **Settings → Sign out everywhere** ends every open session at once.
+- Five failed sign-ins within 15 minutes lock that login for 15 minutes. Every attempt is in the audit log with its IP.
+- If the only CEO is locked out or forgot the password:
+  `docker compose -f docker-compose.prod.yml exec api python manage.py reset_login <username>` prints a one-time
+  password, ends that person's sessions and clears the lockout.
 
 Backups: `scripts/backup.sh` (database + media, nightly via `/etc/cron.d/bizloop-backup`, copied off the server to
 `BACKUP_REMOTE`) and `scripts/restore.sh <folder>`. Procedure and drill log: `../docs/backups.md`.

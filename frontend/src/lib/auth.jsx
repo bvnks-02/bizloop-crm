@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { api, clearTokens, hasSession, login as apiLogin, setLogoutHandler } from './api';
+import { api, clearTokens, hasSession, login as apiLogin, setLogoutHandler, signOut } from './api';
 import { useI18n } from './i18n';
 
 const AuthContext = createContext(null);
@@ -19,18 +19,24 @@ export function AuthProvider({ children }) {
     return me;
   }, [setLang]);
 
-  const logout = useCallback(() => {
+  const forget = useCallback(() => {
     clearTokens();
     setUser(null);
     qc.clear();
   }, [qc]);
 
+  // Signing out ends the session on the server too (audit 1.9), so a copied token stops working.
+  const logout = useCallback(async (opts) => {
+    await signOut(opts);
+    forget();
+  }, [forget]);
+
   useEffect(() => {
     setLogoutHandler(() => { setUser(null); qc.clear(); });
     if (hasSession()) {
-      loadMe().catch(() => logout()).finally(() => setLoading(false));
+      loadMe().catch(() => forget()).finally(() => setLoading(false));
     }
-  }, [loadMe, logout, qc]);
+  }, [loadMe, forget, qc]);
 
   const login = useCallback(async (username, password) => {
     await apiLogin(username, password);

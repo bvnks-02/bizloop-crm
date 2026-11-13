@@ -157,7 +157,9 @@ REST_FRAMEWORK = {
     # Client IP for throttling = the address our own nginx saw (audit B1-03). nginx appends it to
     # X-Forwarded-For, so a client-sent header cannot pick its bucket. 1 = nginx is the edge; 2 = Caddy/another
     # proxy in front of nginx (BEHIND_PROXY=1).
-    'NUM_PROXIES': int(os.environ.get('API_PROXY_DEPTH', '1')),
+    # Proxies in front of gunicorn: nginx (1), plus Caddy with the tls profile (2). The client address is read
+    # from that position in X-Forwarded-For, so a forged header cannot reset the login throttle (B1-03).
+    'NUM_PROXIES': int(os.environ.get('API_PROXY_DEPTH') or (2 if os.environ.get('BEHIND_PROXY') == '1' else 1)),
     'COERCE_DECIMAL_TO_STRING': True,
     'DATETIME_FORMAT': '%Y-%m-%dT%H:%M:%S%z',
 }
