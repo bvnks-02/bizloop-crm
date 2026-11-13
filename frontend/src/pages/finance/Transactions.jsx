@@ -34,7 +34,7 @@ export default function Transactions() {
     { name: 'project', label: 'Project', type: 'remote', path: '/projects/' },
     { name: 'campaign', label: 'Campaign', type: 'remote', path: '/campaigns/', show: (v) => v.kind === 'EXPENSE', hint: 'Link ad spend to measure cost per client' },
     { name: 'description', label: 'Description', span: 2 },
-    { name: 'receipt', label: 'Receipt', type: 'file', accept: 'image/*,application/pdf', span: 2 },
+    { name: 'receipt', label: 'Receipt', type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf', span: 2 },
   ];
 
   return (

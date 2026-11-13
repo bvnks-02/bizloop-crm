@@ -10,6 +10,28 @@ from django.utils import timezone
 from core.models import Branch
 
 User = settings.AUTH_USER_MODEL
+
+RECEIPT_TYPES = {  # extension stored -> leading bytes (audit B5-10: the type is read from the file, not its name)
+    'pdf': (b'%PDF-',),
+    'png': (b'\x89PNG\r\n\x1a\n',),
+    'jpg': (b'\xff\xd8\xff',),
+    'webp': (b'RIFF',),  # plus b'WEBP' at offset 8, checked in receipt_kind
+}
+
+
+def receipt_kind(head):
+    """The receipt extension matching the first bytes of the file, or None."""
+    for ext, magics in RECEIPT_TYPES.items():
+        if head.startswith(magics) and (ext != 'webp' or head[8:12] == b'WEBP'):
+            return ext
+    return None
+
+
+def receipt_path(instance, filename):
+    """receipts/YYYY/MM/<random>.<ext>: not guessable, and no client-chosen (e.g. Arabic) characters on disk."""
+    import uuid
+    ext = getattr(instance, '_receipt_ext', None) or filename.rsplit('.', 1)[-1].lower()[:5]
+    return timezone.now().strftime(f'receipts/%Y/%m/{uuid.uuid4().hex}.{ext}')
 MONEY = dict(max_digits=14, decimal_places=2)
 ZERO = Decimal('0.00')
 
@@ -91,7 +113,7 @@ class Transaction(models.Model):
     transfer_pair = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
     partner = models.CharField(max_length=120, blank=True, help_text='Partner/founder for capital movements')
     description = models.CharField(max_length=255, blank=True)
-    receipt = models.FileField(upload_to='receipts/%Y/%m/', null=True, blank=True)
+    receipt = models.FileField(upload_to=receipt_path, null=True, blank=True)
     voided = models.BooleanField(default=False, db_index=True)
     void_reason = models.CharField(max_length=200, blank=True)
     voice_transcript = models.TextField(blank=True)

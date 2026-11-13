@@ -107,12 +107,17 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
             return Response(status=404)
         from django.conf import settings
         from django.http import FileResponse
+        from urllib.parse import quote
+        ext = tx.receipt.name.rsplit('.', 1)[-1].lower() if '.' in tx.receipt.name else 'bin'
+        filename = f'receipt-{tx.pk}.{ext}'
         if settings.USE_X_ACCEL_REDIRECT:
+            # Older uploads kept their original (possibly Arabic) names: percent-encode so nginx resolves them.
             resp = HttpResponse()
-            resp['X-Accel-Redirect'] = f'/protected-media/{tx.receipt.name}'
+            resp['X-Accel-Redirect'] = quote(f'/protected-media/{tx.receipt.name}')
             resp['Content-Type'] = ''
+            resp['Content-Disposition'] = f'inline; filename="{filename}"'
             return resp
-        return FileResponse(tx.receipt.open('rb'), filename=tx.receipt.name.rsplit('/', 1)[-1])
+        return FileResponse(tx.receipt.open('rb'), filename=filename)
 
     @action(detail=False, methods=['post'])
     def transfer(self, request):

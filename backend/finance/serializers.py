@@ -98,11 +98,18 @@ class TransactionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError({'category': 'Expenses need a category.'})
         receipt = attrs.get('receipt')
         if receipt:
-            name = receipt.name.lower()
-            if not name.endswith(('.jpg', '.jpeg', '.png', '.webp', '.pdf', '.heic')):
-                raise serializers.ValidationError({'receipt': 'Upload an image or a PDF.'})
+            from .models import receipt_kind
             if receipt.size > 8 * 1024 * 1024:
                 raise serializers.ValidationError({'receipt': 'Receipts must be under 8 MB.'})
+            head = receipt.read(16)
+            receipt.seek(0)
+            kind = receipt_kind(head)
+            if kind is None:
+                hint = (' iPhone HEIC photos cannot be opened in a browser: pick the photo again from the app, '
+                        'or share it as JPEG.' if head[4:12] in (b'ftypheic', b'ftypheix', b'ftypmif1') else '')
+                raise serializers.ValidationError({'receipt': 'Upload a JPEG, PNG or WebP photo, or a PDF.' + hint})
+            # The stored name ends in the real type, whatever the uploaded name said (audit B5-10).
+            receipt.name = f'receipt.{kind}'
         return attrs
 
 

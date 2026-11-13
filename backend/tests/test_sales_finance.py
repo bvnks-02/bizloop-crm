@@ -212,7 +212,7 @@ class FinanceTests(BizloopTestCase):
             self.as_(Role.SALES)
             r = self.client.post('/api/finance/transactions/', {
                 'kind': 'EXPENSE', 'amount': '500', 'money_account': self.cash.pk, 'category': self.ads.pk,
-                'receipt': SimpleUploadedFile('r.png', b'\x89PNG fake', content_type='image/png')}, format='multipart')
+                'receipt': SimpleUploadedFile('فاتورة.png', b'\x89PNG\r\n\x1a\n fake', content_type='image/png')}, format='multipart')
             self.assertEqual(r.status_code, 201, r.data)
             url = '/api' + r.data['receipt']
             self.assertFalse(r.data['receipt'].startswith('/media'))
@@ -224,6 +224,31 @@ class FinanceTests(BizloopTestCase):
             r = self.client.post('/api/finance/transactions/', {'kind': 'EXPENSE', 'amount': '1', 'money_account': self.cash.pk,
                                                                 'category': self.ads.pk, 'receipt': bad}, format='multipart')
             self.assertEqual(r.status_code, 400)
+            # A renamed executable and an iPhone HEIC are refused by content, not by name.
+            for name, body in (('fake.png', b'MZ\x90\x00 not an image'), ('IMG_1.heic', b'\x00\x00\x00\x18ftypheic')):
+                r = self.client.post('/api/finance/transactions/', {
+                    'kind': 'EXPENSE', 'amount': '1', 'money_account': self.cash.pk, 'category': self.ads.pk,
+                    'receipt': SimpleUploadedFile(name, body)}, format='multipart')
+                self.assertEqual(r.status_code, 400, name)
+
+    def test_receipt_name_is_random_and_header_is_quoted(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        import tempfile
+        with override_settings(MEDIA_ROOT=tempfile.mkdtemp()):
+            self.as_(Role.SALES)
+            r = self.client.post('/api/finance/transactions/', {
+                'kind': 'EXPENSE', 'amount': '500', 'money_account': self.cash.pk, 'category': self.ads.pk,
+                'receipt': SimpleUploadedFile('وصل.jpg', b'%PDF-1.4 really a pdf')}, format='multipart')
+            self.assertEqual(r.status_code, 201, r.data)
+            tx = Transaction.objects.get(pk=r.data['id'])
+            self.assertRegex(tx.receipt.name, r'^receipts/\d{4}/\d{2}/[0-9a-f]{32}\.pdf$')
+            tx.receipt.name = 'receipts/2026/01/وصل.jpg'  # an upload from before B5-10
+            tx.save(update_fields=['receipt'])
+            with override_settings(USE_X_ACCEL_REDIRECT=True):
+                resp = self.client.get(f'/api/finance/transactions/{tx.pk}/receipt/')
+            self.assertEqual(resp['X-Accel-Redirect'], '/protected-media/receipts/2026/01/%D9%88%D8%B5%D9%84.jpg')
+            self.assertIn(f'receipt-{tx.pk}.jpg', resp['Content-Disposition'])
 
     def test_reports_endpoints(self):
         self.as_(Role.SALES)
