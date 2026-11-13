@@ -17,6 +17,7 @@ from notifications.service import notify
 
 from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, Service
 from .pdf import render_document
+from .services import record_payment
 from .serializers import (CampaignSerializer, DealSerializer, InvoiceSerializer, LeadConvertSerializer,
                           LeadSerializer, PaymentSerializer, QuoteSerializer, ServiceSerializer)
 
@@ -216,11 +217,23 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
             Deal.objects.filter(pk=instance.deal_id, stage__in=['NEW', 'CONTACTED', 'BRIEF']).update(
                 stage=Deal.Stage.QUOTE_SENT)
 
+    def perform_destroy(self, instance):
+        if instance.status != Quote.Status.DRAFT:
+            raise serializers.ValidationError('Only draft quotes can be deleted.')
+        super().perform_destroy(instance)
+
     @action(detail=True, methods=['post'], url_path='to-invoice')
     def to_invoice(self, request, pk=None):
-        quote = self.get_object()
+        self.get_object()  # permission + 404
         with transaction.atomic():
             from delivery.models import Project
+            quote = Quote.objects.select_for_update().get(pk=pk)
+            if quote.status not in (Quote.Status.SENT, Quote.Status.ACCEPTED):
+                return Response({'detail': 'Only a sent or accepted quote can be invoiced.'}, status=400)
+            existing = quote.invoices.exclude(status=Invoice.Status.VOID).first()
+            if existing:
+                return Response({'detail': f'This quote is already invoiced ({existing.number or "draft"}).',
+                                 'invoice': existing.pk}, status=400)
             project = Project.objects.filter(deal_id=quote.deal_id).first() if quote.deal_id else None
             inv = Invoice.objects.create(account=quote.account, contact=quote.contact, deal=quote.deal, quote=quote,
                                          project=project, discount=quote.discount, tax_rate=quote.tax_rate,
@@ -229,8 +242,10 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
                 InvoiceLine(invoice=inv, service=l.service, description=l.description, quantity=l.quantity,
                             unit_price=l.unit_price, position=l.position) for l in quote.lines.all()])
             inv.recalculate()
-            quote.status = Quote.Status.ACCEPTED
-            quote.save(update_fields=['status'])
+            if quote.status != Quote.Status.ACCEPTED:
+                record(request.user, AuditLog.Action.UPDATE, quote, {'status': [quote.status, 'ACCEPTED']})
+                quote.status = Quote.Status.ACCEPTED
+                quote.save(update_fields=['status'])
             record(request.user, AuditLog.Action.CREATE, inv, snapshot(inv))
         inv.refresh_from_db()
         return Response(InvoiceSerializer(inv, context={'request': request}).data, status=201)
@@ -259,16 +274,39 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
         super().perform_destroy(instance)
 
     @action(detail=True, methods=['post'])
+    def issue(self, request, pk=None):
+        self.get_object()
+        with transaction.atomic():
+            inv = Invoice.objects.select_for_update().get(pk=pk)
+            if inv.status != Invoice.Status.DRAFT:
+                return Response({'detail': 'Only a draft invoice can be issued.'}, status=400)
+            if not inv.lines.exists() or inv.total <= 0:
+                return Response({'detail': 'An invoice needs at least one line and a total above zero.'},
+                                status=400)
+            inv.status = Invoice.Status.ISSUED
+            inv.save(update_fields=['status'])
+            record(request.user, AuditLog.Action.UPDATE, inv, {'status': ['DRAFT', 'ISSUED']})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=['post'])
     def void(self, request, pk=None):
-        inv = self.get_object()
-        if inv.payments.filter(voided=False).exists():
-            return Response({'detail': 'Void its payments first.'}, status=400)
-        before = inv.status
-        inv.status = Invoice.Status.VOID
-        inv.save(update_fields=['status'])
-        record(request.user, AuditLog.Action.VOID, inv, {'status': [before, inv.status],
-                                                          'reason': request.data.get('reason', '')})
-        return Response(self.get_serializer(inv).data)
+        self.get_object()
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        with transaction.atomic():
+            inv = Invoice.objects.select_for_update().get(pk=pk)
+            if inv.status == Invoice.Status.DRAFT:
+                return Response({'detail': 'Delete the draft instead of voiding it.'}, status=400)
+            if inv.status == Invoice.Status.VOID:
+                return Response({'detail': 'Already void.'}, status=400)
+            if inv.payments.filter(voided=False).exists():
+                return Response({'detail': 'Void its payments first.'}, status=400)
+            before = inv.status
+            inv.status = Invoice.Status.VOID
+            inv.save(update_fields=['status'])
+            record(request.user, AuditLog.Action.VOID, inv, {'status': [before, inv.status], 'reason': reason})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
 
 class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -281,22 +319,8 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         return Payment.objects.select_related('invoice', 'money_account')
 
-    @transaction.atomic
     def perform_create(self, serializer):
-        from finance.models import Category, Transaction
-        invoice = Invoice.objects.select_for_update().get(pk=serializer.validated_data['invoice'].pk)
-        serializer.validated_data['invoice'] = invoice
-        payment = serializer.save(created_by=self.request.user)
-        category, _ = Category.objects.get_or_create(name='Client payments', kind=Category.Kind.INCOME)
-        branch = (invoice.project.branch if invoice.project_id else
-                  invoice.deal.branch if invoice.deal_id else 'GENERAL')
-        Transaction.objects.create(kind=Transaction.Kind.INCOME, amount=payment.amount, date=payment.date,
-                                   money_account=payment.money_account, category=category, branch=branch,
-                                   project=invoice.project, payment=payment, created_by=self.request.user,
-                                   campaign=invoice.deal.campaign if invoice.deal_id else None,
-                                   description=f'Payment {invoice.number} · {invoice.account.name}')
-        invoice.refresh_payment_status()
-        record(self.request.user, AuditLog.Action.CREATE, payment, snapshot(payment))
+        record_payment(serializer, self.request.user)
 
     @action(detail=True, methods=['post'])
     def void(self, request, pk=None):

@@ -46,14 +46,17 @@ class SalesFlowTests(BizloopTestCase):
         self.assertTrue(r.data['number'].startswith('Q-'))
         self.assertEqual(self.client.get(f'/api/quotes/{r.data["id"]}/pdf/').status_code, 200)
 
-        r = self.client.post(f'/api/quotes/{r.data["id"]}/to-invoice/')
+        quote_id = r.data['id']
+        self.assertEqual(self.client.post(f'/api/quotes/{quote_id}/to-invoice/').status_code, 400)  # draft quote
+        self.client.patch(f'/api/quotes/{quote_id}/', {'status': 'SENT'}, format='json')
+        r = self.client.post(f'/api/quotes/{quote_id}/to-invoice/')
         self.assertEqual(r.status_code, 201, r.data)
         inv_id = r.data['id']
         self.assertEqual(r.data['project'], project.pk)
         cash = MoneyAccount.objects.get(name='Cash box')
         r = self.client.post('/api/payments/', {'invoice': inv_id, 'amount': '10000.00', 'money_account': cash.pk})
         self.assertEqual(r.status_code, 400)  # draft invoices cannot take payments
-        self.client.patch(f'/api/invoices/{inv_id}/', {'status': 'ISSUED'}, format='json')
+        self.assertEqual(self.client.post(f'/api/invoices/{inv_id}/issue/').status_code, 200)
         r = self.client.post('/api/payments/', {'invoice': inv_id, 'amount': '10000.00', 'money_account': cash.pk})
         self.assertEqual(r.status_code, 201, r.data)
         inv = Invoice.objects.get(pk=inv_id)

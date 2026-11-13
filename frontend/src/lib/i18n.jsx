@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { setFormatLocale } from './format';
 import { AR_EXTRA, FR_EXTRA } from './i18n.extra';
+import { AR_AUDIT, FR_AUDIT } from './i18n.audit';
 
 // English strings are the keys. Missing translations fall back to English.
 const FR = {
@@ -112,7 +113,7 @@ const AR = {
   'Open deals': 'الصفقات المفتوحة', 'Interested in': 'مهتم بـ', Campaign: 'الحملة',
 };
 
-const DICTS = { en: {}, fr: { ...FR_EXTRA, ...FR }, ar: { ...AR_EXTRA, ...AR } };
+const DICTS = { en: {}, fr: { ...FR_EXTRA, ...FR, ...FR_AUDIT }, ar: { ...AR_EXTRA, ...AR, ...AR_AUDIT } };
 const KEY = 'bizloop.lang';
 const I18nContext = createContext(null);
 

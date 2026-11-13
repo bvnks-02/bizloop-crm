@@ -6,6 +6,7 @@ from rest_framework import serializers
 from core.serializers import UserMiniSerializer
 
 from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, QuoteLine, Service
+from .services import changed_fields
 
 
 class CampaignSerializer(serializers.ModelSerializer):
@@ -154,6 +155,33 @@ class QuoteSerializer(DocumentSerializer):
                   'created_at']
         read_only_fields = ['number', 'subtotal', 'total', 'created_at']
 
+    # Allowed status moves (audit B4-04). Accepting through `to-invoice` is done by the view.
+    TRANSITIONS = {
+        Quote.Status.DRAFT: {Quote.Status.SENT},
+        Quote.Status.SENT: {Quote.Status.ACCEPTED, Quote.Status.REJECTED, Quote.Status.EXPIRED},
+        Quote.Status.EXPIRED: {Quote.Status.SENT},
+        Quote.Status.ACCEPTED: set(),
+        Quote.Status.REJECTED: set(),
+    }
+    EDITABLE_AFTER_SEND = {'notes', 'valid_until', 'status'}
+
+    def validate_status(self, value):
+        if self.instance is None:
+            if value not in (Quote.Status.DRAFT, Quote.Status.SENT):
+                raise serializers.ValidationError('A new quote starts as draft or sent.')
+        elif value != self.instance.status and value not in self.TRANSITIONS[self.instance.status]:
+            raise serializers.ValidationError(
+                f'A {self.instance.get_status_display().lower()} quote cannot become {value.lower()}.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance and self.instance.status != Quote.Status.DRAFT:
+            locked = [f for f in changed_fields(self.instance, attrs) if f not in self.EDITABLE_AFTER_SEND]
+            if locked:
+                raise serializers.ValidationError(
+                    {f: 'Cannot change a quote after it was sent; make a new quote.' for f in locked})
+        return attrs
+
 
 class PaymentSerializer(serializers.ModelSerializer):
     invoice_number = serializers.CharField(source='invoice.number', read_only=True)
@@ -171,6 +199,8 @@ class PaymentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Cannot record a payment on a void invoice.')
         if invoice.status == Invoice.Status.DRAFT:
             raise serializers.ValidationError('Issue the invoice before recording a payment.')
+        if invoice.status == Invoice.Status.PAID:
+            raise serializers.ValidationError('This invoice is already paid.')
         if attrs['amount'] > invoice.balance_due:
             raise serializers.ValidationError({'amount': f'More than the balance due ({invoice.balance_due} DA).'})
         return attrs
@@ -187,16 +217,16 @@ class InvoiceSerializer(DocumentSerializer):
         fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'quote',
                   'project', 'project_name', 'status', 'issue_date', 'due_date', 'discount', 'tax_rate', 'notes',
                   'subtotal', 'total', 'amount_paid', 'balance_due', 'lines', 'payments', 'created_at']
-        read_only_fields = ['number', 'subtotal', 'total', 'amount_paid', 'created_at']
+        # Status only moves through the issue/void actions and payments (audit B4-01).
+        read_only_fields = ['number', 'status', 'subtotal', 'total', 'amount_paid', 'created_at']
 
-    def validate_status(self, value):
-        if value in (Invoice.Status.PARTIAL, Invoice.Status.PAID):
-            raise serializers.ValidationError('Paid status is set automatically from payments.')
-        if self.instance and self.instance.status == Invoice.Status.VOID and value != Invoice.Status.VOID:
-            raise serializers.ValidationError('A void invoice cannot be reopened.')
-        return value
+    EDITABLE_AFTER_ISSUE = {'notes', 'due_date'}
 
     def validate(self, attrs):
-        if self.instance and self.instance.status not in (Invoice.Status.DRAFT,) and 'lines' in attrs:
-            raise serializers.ValidationError('Only draft invoices can change their lines.')
+        if self.instance and self.instance.status != Invoice.Status.DRAFT:
+            locked = [f for f in changed_fields(self.instance, attrs) if f not in self.EDITABLE_AFTER_ISSUE]
+            if locked:
+                raise serializers.ValidationError(
+                    {f: 'Cannot change an issued invoice; correct it with a credit note or void it.'
+                     for f in locked})
         return attrs

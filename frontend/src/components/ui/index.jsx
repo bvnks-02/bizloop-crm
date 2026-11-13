@@ -274,11 +274,11 @@ export function ToastProvider({ children }) {
 
 export const useToast = () => useContext(ToastContext);
 
-export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', onConfirm, onClose, loading, children }) {
+export function ConfirmDialog({ open, title, message, confirmLabel = 'Delete', variant = 'danger', onConfirm, onClose, loading, children }) {
   const { t } = useI18n();
   return (
     <Modal open={open} onClose={onClose} title={title} size="sm"
-      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button><Button variant="danger" loading={loading} onClick={onConfirm}>{t(confirmLabel)}</Button></>}>
+      footer={<><Button variant="secondary" onClick={onClose}>{t('Cancel')}</Button><Button variant={variant} loading={loading} onClick={onConfirm}>{t(confirmLabel)}</Button></>}>
       <p className="text-sm text-ink-600 dark:text-ink-300">{message}</p>
       {children}
     </Modal>

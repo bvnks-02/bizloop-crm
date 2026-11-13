@@ -1,4 +1,4 @@
-import { Ban, Download, FileOutput, Pencil, Send, Wallet } from 'lucide-react';
+import { Ban, Download, FileOutput, Pencil, Send, Trash2, Wallet } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { BackLink } from '../../components/RecordActions';
@@ -21,12 +21,16 @@ export default function DocumentDetail({ kind }) {
   const [paying, setPaying] = useState(false);
   const [voidPay, setVoidPay] = useState(null);
   const [voidReason, setVoidReason] = useState('');
+  const [confirm, setConfirm] = useState(null); // 'issue' | 'void' | 'delete'
+  const [docReason, setDocReason] = useState('');
   const accounts = useOptions('/finance/accounts/', (a) => ({ value: a.id, label: a.name }));
   const { data: doc, isLoading, error } = useItem(`/${kind}/${id}/`);
   const inv = [`/${kind}`, '/finance', '/deals', '/dashboard'];
   const setStatus = useSave((status) => api.patch(`/${kind}/${id}/`, { status }), inv);
   const toInvoice = useSave(() => api.post(`/quotes/${id}/to-invoice/`), ['/quotes', '/invoices']);
-  const voidInvoice = useSave(() => api.post(`/invoices/${id}/void/`, {}), inv);
+  const issueInvoice = useSave(() => api.post(`/invoices/${id}/issue/`), inv);
+  const voidInvoice = useSave((reason) => api.post(`/invoices/${id}/void/`, { reason }), inv);
+  const deleteDoc = useSave(() => api.del(`/${kind}/${id}/`), inv);
   const voidPayment = useSave(({ pid, reason }) => api.post(`/payments/${pid}/void/`, { reason }), inv);
   if (isLoading) return <Loading />;
   if (error) return error.status === 404 ? <Empty title={t('Not found')} /> : <ErrorBox error={error} />;
@@ -42,13 +46,14 @@ export default function DocumentDetail({ kind }) {
           <Button variant="secondary" icon={Download} onClick={() => download(`/${kind}/${id}/pdf/`, undefined, `${doc.number}.pdf`)}>PDF</Button>
           {doc.status === 'DRAFT' && <Button variant="secondary" icon={Pencil} onClick={() => setEditing(true)}>{t('Edit')}</Button>}
           {isQuote && doc.status === 'DRAFT' && <Button icon={Send} onClick={() => run(setStatus.mutateAsync('SENT'), 'Marked as sent')}>{t('Mark as sent')}</Button>}
-          {isQuote && ['SENT', 'DRAFT', 'ACCEPTED'].includes(doc.status) && (
+          {isQuote && ['SENT', 'ACCEPTED'].includes(doc.status) && (
             <Button icon={FileOutput} loading={toInvoice.isPending} onClick={() => toInvoice.mutateAsync().then((i) => navigate(`/invoices/${i.id}`)).catch((e) => toast(e.message, 'red'))}>{t('Convert to invoice')}</Button>
           )}
           {isQuote && doc.status === 'SENT' && <Button variant="ghost" onClick={() => run(setStatus.mutateAsync('REJECTED'))}>{t('Rejected')}</Button>}
-          {!isQuote && doc.status === 'DRAFT' && <Button icon={Send} onClick={() => run(setStatus.mutateAsync('ISSUED'), 'Invoice issued')}>{t('Issue invoice')}</Button>}
+          {!isQuote && doc.status === 'DRAFT' && <Button icon={Send} onClick={() => setConfirm('issue')}>{t('Issue invoice')}</Button>}
           {!isQuote && ['ISSUED', 'PARTIAL'].includes(doc.status) && <Button icon={Wallet} onClick={() => setPaying(true)}>{t('Record payment')}</Button>}
-          {!isQuote && doc.status !== 'VOID' && doc.status !== 'PAID' && <Button variant="ghost" icon={Ban} onClick={() => run(voidInvoice.mutateAsync(), 'Invoice voided')}>{t('Void')}</Button>}
+          {!isQuote && ['ISSUED', 'PARTIAL'].includes(doc.status) && <Button variant="ghost" icon={Ban} onClick={() => setConfirm('void')}>{t('Void')}</Button>}
+          {doc.status === 'DRAFT' && <Button variant="ghost" icon={Trash2} onClick={() => setConfirm('delete')}>{t('Delete draft')}</Button>}
         </>} />
 
       <div className="grid gap-6 lg:grid-cols-3">
@@ -121,6 +126,18 @@ export default function DocumentDetail({ kind }) {
         onConfirm={() => run(voidPayment.mutateAsync({ pid: voidPay.id, reason: voidReason }), 'Payment voided').then(() => { setVoidPay(null); setVoidReason(''); })}>
         <Input className="mt-3" value={voidReason} onChange={(e) => setVoidReason(e.target.value)} placeholder={t('Reason')} />
       </ConfirmDialog>
+      <ConfirmDialog open={confirm === 'issue'} onClose={() => setConfirm(null)} title={t('Issue invoice')} confirmLabel="Issue invoice" variant="primary"
+        message={t('Once issued, the client, lines and amounts can no longer be changed. Corrections need a credit note or a void.')}
+        loading={issueInvoice.isPending}
+        onConfirm={() => run(issueInvoice.mutateAsync(), 'Invoice issued').then(() => setConfirm(null))} />
+      <ConfirmDialog open={confirm === 'void'} onClose={() => setConfirm(null)} title={t('Void invoice')} confirmLabel="Void"
+        message={t('The invoice is kept but marked void and can no longer be paid. Give a reason.')} loading={voidInvoice.isPending}
+        onConfirm={() => run(voidInvoice.mutateAsync(docReason), 'Invoice voided').then(() => { setConfirm(null); setDocReason(''); })}>
+        <Input className="mt-3" value={docReason} onChange={(e) => setDocReason(e.target.value)} placeholder={t('Reason')} />
+      </ConfirmDialog>
+      <ConfirmDialog open={confirm === 'delete'} onClose={() => setConfirm(null)} title={t('Delete draft')} confirmLabel="Delete"
+        message={t('This draft will be deleted. This cannot be undone.')} loading={deleteDoc.isPending}
+        onConfirm={() => deleteDoc.mutateAsync().then(() => navigate(`/${kind}`)).catch((e) => toast(e.message, 'red'))} />
     </div>
   );
 }
