@@ -91,6 +91,8 @@ class DealSerializer(serializers.ModelSerializer):
         reason = attrs.get('lost_reason', getattr(self.instance, 'lost_reason', ''))
         if stage == Deal.Stage.LOST and not reason:
             raise serializers.ValidationError({'lost_reason': 'Say why the deal was lost.'})
+        if self.instance and self.instance.stage == Deal.Stage.WON and stage != Deal.Stage.WON:
+            raise serializers.ValidationError({'stage': 'A won deal cannot be reopened: its project already exists.'})
         return attrs
 
 
