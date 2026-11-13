@@ -11,7 +11,8 @@ dev: ## Run the API locally with live reload (Docker)
 test: ## Run the backend test suite
 	.venv/bin/python manage.py test tests --parallel 1
 
-prod-up: ## Build and start the production stack
+prod-up: ## Build and start the production stack (refuses when checks are red)
+	../scripts/require-green.sh
 	$(COMPOSE_PROD) up -d --build
 
 prod-down: ## Stop the production stack
@@ -23,7 +24,8 @@ prod-logs: ## Follow production logs
 voice-models: ## Download the local voice models (~1.3 GB)
 	./scripts/download-voice-models.sh
 
-voice-up: ## Start the stack including local voice models
+voice-up: ## Start the stack including local voice models (refuses when checks are red)
+	../scripts/require-green.sh
 	$(COMPOSE_PROD) --profile voice up -d --build
 
 migrate: ## Run migrations in production

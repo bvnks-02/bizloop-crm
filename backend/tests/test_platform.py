@@ -34,21 +34,51 @@ class QueryCountTests(BizloopTestCase):
             a = Account.objects.create(name=f'Acc {i}', owner=sales, createdBy=sales)
             c = Contact.objects.create(first_name=f'C{i}', account=a, createdBy=sales)
             Activity.objects.create(type='CALL', description='x', contact=c, createdBy=sales)
-            d = Deal.objects.create(title=f'D{i}', account=a, contact=c, owner=sales, value=10)
+            Deal.objects.create(title=f'D{i}', account=a, contact=c, owner=sales, value=10)
             Lead.objects.create(name=f'L{i}', phone='1', owner=sales)
             p = Project.objects.create(name=f'P{i}', account=a, owner=sales)
             p.members.add(sales)
             Task.objects.create(title=f'T{i}', project=p, assignee=sales)
+            self._seed_money(i, a, p, sales)
+
+    def _seed_money(self, i, account, project, sales):
+        from decimal import Decimal
+        from finance.models import Commission, MoneyAccount, Transaction
+        from notifications.models import Notification
+        from sales.models import Campaign, Invoice, InvoiceLine, Payment, Quote, QuoteLine
+        cash = MoneyAccount.objects.get(name='Cash box')
+        Campaign.objects.create(name=f'C{i}')
+        q = Quote.objects.create(account=account)
+        QuoteLine.objects.create(quote=q, description='x', unit_price=Decimal('10'))
+        inv = Invoice.objects.create(account=account, project=project, quote=q, status='ISSUED')
+        InvoiceLine.objects.create(invoice=inv, description='x', unit_price=Decimal('10'))
+        pay = Payment.objects.create(invoice=inv, amount=Decimal('1'), money_account=cash)
+        Transaction.objects.create(kind='INCOME', amount=Decimal('1'), money_account=cash, project=project, payment=pay)
+        Commission.objects.create(project=project, contributor=sales, rate=Decimal('10'))
+        Notification.objects.create(user=self.users[Role.CEO], title='x')
+        Notification.objects.create(user=self.users[Role.CMO], title='x')
+
+    def _list_urls(self):
+        from simplecrm.urls import router
+        skip = {'search'}
+        return [f'/api/{prefix}/' for prefix, _, _ in router.registry if prefix not in skip]
 
     def test_lists_constant_queries(self):
-        self.as_(Role.CEO)
-        urls = ['/api/accounts/', '/api/contacts/', '/api/activities/', '/api/deals/', '/api/leads/',
-                '/api/projects/', '/api/tasks/', '/api/finance/transactions/', '/api/invoices/']
+        """Every router list route, as CEO (no scoping) and as a branch head (scoping joins). Audit B9-02."""
         self._seed(2)
-        small = {u: self._count(u) for u in urls}
+        small = {}
+        for role in (Role.CEO, Role.CMO):
+            self.as_(role)
+            for u in self._list_urls():
+                with CaptureQueriesContext(connection) as ctx:
+                    r = self.client.get(u)
+                if r.status_code == 200:
+                    small[role, u] = len(ctx.captured_queries)
+        self.assertGreater(len(small), 20)
         self._seed(15)
-        for u in urls:
-            self.assertLessEqual(self._count(u), small[u], f'N+1 on {u}')
+        for (role, u), n in small.items():
+            self.as_(role)
+            self.assertLessEqual(self._count(u), n, f'N+1 on {u} as {role}')
 
 
 class SearchDashboardTests(BizloopTestCase):

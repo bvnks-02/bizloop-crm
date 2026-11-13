@@ -5,6 +5,7 @@
 # git commit author is not a member of the Vercel account.
 set -e
 cd "$(dirname "$0")/.."
+../scripts/require-green.sh
 [ -f .vercel/project.json ] || vercel link --yes --project frontend
 vercel pull --yes --environment=production >/dev/null
 vercel build --prod --yes

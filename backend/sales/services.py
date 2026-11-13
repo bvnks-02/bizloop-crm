@@ -12,7 +12,7 @@ def record_payment(serializer, user):
     """Save a validated PaymentSerializer. Status and balance are re-checked after locking the invoice,
     so two simultaneous payments cannot overpay it (audit B4-03)."""
     from finance.models import Category, Transaction
-    invoice = (Invoice.objects.select_for_update().select_related('project', 'deal__campaign', 'account')
+    invoice = (Invoice.objects.select_for_update(of=('self',)).select_related('project', 'deal__campaign', 'account')
                .get(pk=serializer.validated_data['invoice'].pk))
     if invoice.status not in (Invoice.Status.ISSUED, Invoice.Status.PARTIAL):
         raise ValidationError('Payments can only be recorded on an issued, unpaid invoice.')

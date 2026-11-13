@@ -4,7 +4,7 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from django.db import transaction as db_transaction
-from django.db.models import Count, DecimalField, F, Q, Sum
+from django.db.models import Count, DecimalField, F, OuterRef, Subquery, Sum
 from django.db.models.functions import Coalesce, TruncMonth
 from django.utils import timezone
 
@@ -48,14 +48,30 @@ def project_economics(project):
     }
 
 
+def _project_sum(**filters):
+    rows = (active_tx().filter(project_id=OuterRef('project_id'), **filters).order_by()
+            .values('project_id').annotate(s=Sum('amount')).values('s')[:1])
+    return Coalesce(Subquery(rows, output_field=MONEY_FIELD), ZERO, output_field=MONEY_FIELD)
+
+
+def with_commission_bases(qs):
+    """Annotate project revenue and direct costs so a commission list costs one query (audit B5-09)."""
+    return qs.annotate(base_revenue=_project_sum(kind=Transaction.Kind.INCOME),
+                       base_direct=_project_sum(kind=Transaction.Kind.EXPENSE, commission__isnull=True))
+
+
 def compute_commission_amount(commission):
     if commission.basis == Commission.Basis.FIXED:
         return q2(commission.fixed_amount)
     tx = active_tx().filter(project_id=commission.project_id)
-    revenue = _sum(tx.filter(kind=Transaction.Kind.INCOME))
+    revenue = getattr(commission, 'base_revenue', None)
+    if revenue is None:
+        revenue = _sum(tx.filter(kind=Transaction.Kind.INCOME))
     if commission.basis == Commission.Basis.PERCENT_MARGIN:
-        direct = _sum(tx.filter(kind=Transaction.Kind.EXPENSE, commission__isnull=True))
-        base = max(revenue - direct, ZERO)
+        direct = getattr(commission, 'base_direct', None)
+        if direct is None:
+            direct = _sum(tx.filter(kind=Transaction.Kind.EXPENSE, commission__isnull=True))
+        base = max(q2(revenue) - q2(direct), ZERO)
     else:
         base = revenue
     return q2(base * commission.rate / Decimal(100))

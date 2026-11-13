@@ -4,7 +4,7 @@ from django.db import transaction as db_transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import serializers, status, viewsets
+from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
@@ -162,7 +162,8 @@ class CommissionViewSet(FinanceViewSet):
     search_fields = ['project__name', 'contributor__first_name', 'contributor__username']
 
     def get_queryset(self):
-        return Commission.objects.select_related('project', 'contributor', 'approved_by')
+        qs = Commission.objects.select_related('project', 'contributor', 'approved_by')
+        return services.with_commission_bases(qs) if self.action in ('list', 'retrieve') else qs
 
     def get_create_kwargs(self):
         return {'created_by': self.request.user}
@@ -192,7 +193,7 @@ class CommissionViewSet(FinanceViewSet):
             raise PermissionDenied('Nobody can approve or pay their own commission.')
 
     def _locked(self, pk):
-        return Commission.objects.select_for_update().select_related('project', 'contributor').get(pk=pk)
+        return Commission.objects.select_for_update(of=('self',)).select_related('project', 'contributor').get(pk=pk)
 
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
