@@ -10,6 +10,7 @@ import { date, money, relative } from '../../lib/format';
 import { useForms } from '../../lib/forms';
 import { useItem, useList } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import { Ltr } from '../../components/ui/Bidi';
 
 export default function AccountDetail() {
   const { id } = useParams();
@@ -39,7 +40,7 @@ export default function AccountDetail() {
             <CardHeader title={t('Account information')} action={<Badge tone={a.isActive ? 'green' : 'gray'}>{t(a.isActive ? 'Active' : 'Inactive')}</Badge>} />
             <div className="space-y-3 p-5 text-sm">
               {a.email && <a href={`mailto:${a.email}`} className="flex items-center gap-2 text-brand"><Mail size={15} />{a.email}</a>}
-              {a.phone && <a href={`tel:${a.phone}`} className="flex items-center gap-2"><Phone size={15} className="text-ink-400" />{a.phone}</a>}
+              {a.phone && <a href={`tel:${a.phone}`} className="flex items-center gap-2"><Phone size={15} className="text-ink-400" /><Ltr>{a.phone}</Ltr></a>}
               {a.website && <a href={a.website} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand"><Globe size={15} />{a.website}</a>}
               {(a.address || a.city) && <p className="flex items-center gap-2"><MapPin size={15} className="text-ink-400" />{[a.address, a.city].filter(Boolean).join(', ')}</p>}
               <DescList items={[

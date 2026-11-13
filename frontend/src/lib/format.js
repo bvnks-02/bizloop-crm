@@ -55,7 +55,10 @@ export function formatMoney(value, { compact = false, currency = 'DA' } = {}) {
   return `${sign}${text}${currency ? NBSP + currency : ''}`;
 }
 
-export const money = (value, opts) => formatMoney(value, opts);
+// Arabic text reorders numbers placed inside it ("107 100,00 DA" read backwards). In Arabic, wrap amounts and
+// numbers in a left-to-right isolate (U+2066 … U+2069) so they keep their order wherever they are embedded.
+export const isolate = (text) => (current === 'ar' && text ? `\u2066${text}\u2069` : text);
+export const money = (value, opts) => isolate(formatMoney(value, opts));
 
 // Quote/invoice preview with the server's rule: each line rounded to the cent, then discount, then tax
 // (sales.models.document_totals). Returns decimal strings.
@@ -82,7 +85,7 @@ export function number(value) {
   const n = Number(value);
   if (Number.isNaN(n)) return String(value);
   const [whole, frac] = String(Math.abs(n)).split('.');
-  return `${n < 0 ? '-' : ''}${group(whole)}${frac ? `,${frac}` : ''}`;
+  return isolate(`${n < 0 ? '-' : ''}${group(whole)}${frac ? `,${frac}` : ''}`);
 }
 
 export function date(value) {

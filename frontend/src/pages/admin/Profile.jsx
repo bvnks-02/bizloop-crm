@@ -6,6 +6,7 @@ import { BRANCHES, COMMISSION_STATUSES, labelOf, ROLES } from '../../lib/choices
 import { date, money, number, sumMoney } from '../../lib/format';
 import { useItem, useList } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import { Ltr } from '../../components/ui/Bidi';
 
 export default function Profile() {
   const { t } = useI18n();
@@ -31,7 +32,7 @@ export default function Profile() {
         <Card>
           <CardHeader title={t('Professional details')} />
           <div className="p-5"><DescList items={[
-            [t('Email'), user.email || '—'], [t('Phone'), p.phone || '—'], [t('Employee ID'), p.employee_id || '—'],
+            [t('Email'), user.email || '—'], [t('Phone'), <Ltr key="ph">{p.phone || '—'}</Ltr>], [t('Employee ID'), p.employee_id || '—'],
             [t('Joined'), date(user.date_joined)], [t('Role'), <Badge key="r" tone="violet">{t(labelOf(ROLES, user.role))}</Badge>],
             [t('Skills'), p.skills || '—'],
           ]} /></div>
