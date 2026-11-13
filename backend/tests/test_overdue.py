@@ -48,3 +48,17 @@ class OverdueTests(BizloopTestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(self.client.get(f'/api/invoices/{inv}/').data['days_overdue'], 0)
         self.assertEqual(self.client.get('/api/invoices/?overdue=1').data['results'], [])
+
+
+    def test_account_page_money_for_finance_roles_only(self):
+        acc = Account.objects.create(name='Client')
+        self.make(acc, 10)                 # open, on time: 1000
+        self.make(acc, -12)                # open, late: 1000
+        self.make(acc, 0, issue=False)     # draft: not counted
+        self.as_(Role.SALES)
+        b = self.client.get(f'/api/accounts/{acc.pk}/').data['billing']
+        self.assertEqual((Decimal(b['invoiced']), Decimal(b['outstanding']), Decimal(b['overdue']), Decimal(b['paid'])),
+                         (Decimal('2000'), Decimal('2000'), Decimal('1000'), Decimal('0')))
+        self.assertIsNone(self.client.get('/api/accounts/').data['results'][0]['billing'])  # lists stay cheap
+        self.as_(Role.CTO)
+        self.assertNotIn('billing', self.client.get(f'/api/accounts/{acc.pk}/').data)

@@ -1,3 +1,4 @@
+from django.db.models import Q
 from rest_framework import serializers
 
 from core.roles import SALES_READ_ROLES, has_role
@@ -13,20 +14,43 @@ class AccountSerializer(RoleFieldsMixin, serializers.ModelSerializer):
     activities_count = serializers.IntegerField(read_only=True, default=0)
     last_activity = serializers.DateTimeField(read_only=True, default=None)
     open_deals_value = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True, default=None)
+    billing = serializers.SerializerMethodField()
 
     class Meta:
         model = Account
         fields = ['id', 'name', 'email', 'phone', 'industry', 'website', 'address', 'city', 'legal_name', 'nif',
                   'nis', 'rc', 'ai', 'billing_address', 'description',
                   'owner', 'owner_detail', 'createdBy', 'createdAt', 'updatedAt', 'isActive',
-                  'contacts_count', 'activities_count', 'last_activity', 'open_deals_value']
+                  'contacts_count', 'activities_count', 'last_activity', 'open_deals_value', 'billing']
         read_only_fields = ['createdAt', 'updatedAt']
+
+    def get_billing(self, obj) -> dict | None:
+        """What this client was invoiced, has paid and still owes. Finance roles, detail page only."""
+        from core.roles import FINANCE_ROLES
+        request, view = self.context.get('request'), self.context.get('view')
+        if not request or getattr(view, 'action', None) != 'retrieve' or not has_role(request.user, FINANCE_ROLES):
+            return None
+        from django.db.models import DecimalField, ExpressionWrapper, F, Sum
+        from django.db.models.functions import Coalesce
+
+        from sales.models import Invoice
+        money = DecimalField(max_digits=14, decimal_places=2)
+        net = ExpressionWrapper(F('total') - F('amount_credited'), output_field=money)
+        due = ExpressionWrapper(F('total') - F('amount_credited') - F('amount_paid'), output_field=money)
+        total = lambda expr, **kw: Coalesce(Sum(expr, **kw), 0, output_field=money)  # noqa: E731
+        issued = Invoice.objects.filter(account=obj).exclude(status__in=[Invoice.Status.DRAFT, Invoice.Status.VOID])
+        return {k: str(v) for k, v in issued.aggregate(
+            invoiced=total(net), paid=total('amount_paid'),
+            outstanding=total(due, filter=Q(status__in=Invoice.OPEN)),
+            overdue=total(due, filter=Invoice.overdue_q())).items()}
 
     LEGAL_FIELDS = {'legal_name', 'nif', 'nis', 'rc', 'ai', 'billing_address'}
 
     def restricted_fields(self, user):
         # Billing identity and pipeline value are for sales and finance only.
-        return set() if has_role(user, SALES_READ_ROLES) else {'open_deals_value'} | self.LEGAL_FIELDS
+        from core.roles import FINANCE_ROLES
+        hidden = set() if has_role(user, SALES_READ_ROLES) else {'open_deals_value'} | self.LEGAL_FIELDS
+        return hidden if has_role(user, FINANCE_ROLES) else hidden | {'billing'}
 
 
 class ContactSerializer(serializers.ModelSerializer):
