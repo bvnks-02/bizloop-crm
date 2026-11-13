@@ -244,3 +244,40 @@ class AuditLogSerializer(serializers.ModelSerializer):
     class Meta:
         model = AuditLog
         fields = ['id', 'actor', 'action', 'model', 'object_id', 'object_repr', 'changes', 'created_at']
+
+
+class CompanySettingsSerializer(serializers.ModelSerializer):
+    logo_url = serializers.SerializerMethodField()
+
+    class Meta:
+        from .models import CompanySettings
+        model = CompanySettings
+        exclude = ['id']
+        read_only_fields = ['updated_at']
+        extra_kwargs = {'logo': {'write_only': True}}
+
+    def get_logo_url(self, obj) -> str | None:
+        return f'/api/company/logo/?v={int(obj.updated_at.timestamp())}' if obj.logo else None
+
+    def validate_logo(self, value):
+        if value and value.size > 1024 * 1024:
+            raise serializers.ValidationError('The logo must be smaller than 1 MB.')
+        if value and getattr(value, 'image', None) is not None and value.image.format not in ('PNG', 'JPEG'):
+            raise serializers.ValidationError('Use a PNG or JPEG logo.')
+        return value
+
+    def validate_default_tax_rate(self, value):
+        if not 0 <= value <= 100:
+            raise serializers.ValidationError('Between 0 and 100.')
+        return value
+
+    def validate(self, attrs):
+        import re
+        names = ['invoice_prefix', 'quote_prefix', 'credit_note_prefix']
+        values = {n: attrs.get(n, getattr(self.instance, n, '')) for n in names}
+        for n in names:
+            if n in attrs and not re.fullmatch(r'[A-Z]{1,6}', attrs[n]):
+                raise serializers.ValidationError({n: 'Use 1 to 6 capital letters.'})
+        if len(set(values.values())) < len(names):
+            raise serializers.ValidationError({'invoice_prefix': 'Each document series needs its own prefix.'})
+        return attrs

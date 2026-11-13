@@ -214,5 +214,4 @@ VOICE_STT_URL = os.environ.get('VOICE_STT_URL', '')        # whisper.cpp server,
 VOICE_LLM_URL = os.environ.get('VOICE_LLM_URL', '')        # llama.cpp server, e.g. http://llm:8080
 VOICE_TIMEOUT_SECONDS = int(os.environ.get('VOICE_TIMEOUT_SECONDS', '60'))
 USE_X_ACCEL_REDIRECT = env_bool('USE_X_ACCEL_REDIRECT', False)
-COMPANY_NAME = os.environ.get('COMPANY_NAME', 'Bizloop AI')
-COMPANY_DETAILS = os.environ.get('COMPANY_DETAILS', 'Algiers, Algeria')
+# Company identity lives in core.CompanySettings (edited in the app), not here (audit F8-01).

@@ -117,3 +117,47 @@ class HealthView(APIView):
         with connection.cursor() as c:
             c.execute('SELECT 1')
         return Response({'status': 'ok'})
+
+
+class CompanySettingsView(generics.RetrieveUpdateAPIView):
+    """GET for everyone signed in (it is what documents print); changes by the CEO only (audit F8-01)."""
+    from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+    parser_classes = [JSONParser, MultiPartParser, FormParser]
+
+    def get_permissions(self):
+        return [permissions.IsAuthenticated()] if self.request.method in permissions.SAFE_METHODS else [CEOOnly()]
+
+    def get_serializer_class(self):
+        from .serializers import CompanySettingsSerializer
+        return CompanySettingsSerializer
+
+    def get_object(self):
+        from .models import CompanySettings
+        return CompanySettings.load()
+
+    def perform_update(self, serializer):
+        from .audit import diff
+        before = snapshot(serializer.instance)
+        obj = serializer.save()
+        changes = diff(before, snapshot(obj))
+        changes.pop('updated_at', None)
+        if changes:
+            record(self.request.user, AuditLog.Action.UPDATE, obj, changes)
+
+
+class CompanyLogoView(APIView):
+    permission_classes = [permissions.IsAuthenticated]
+
+    def get(self, request):
+        from django.conf import settings
+        from django.http import FileResponse, HttpResponse
+        from .models import CompanySettings
+        logo = CompanySettings.load().logo
+        if not logo:
+            return Response(status=404)
+        if settings.USE_X_ACCEL_REDIRECT:
+            resp = HttpResponse()
+            resp['X-Accel-Redirect'] = f'/protected-media/{logo.name}'
+            resp['Content-Type'] = ''
+            return resp
+        return FileResponse(logo.open('rb'))

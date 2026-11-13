@@ -3,7 +3,6 @@
 import io
 from decimal import Decimal
 
-from django.conf import settings
 from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
@@ -28,10 +27,12 @@ def da(value):
 
 
 def render_document(doc, kind):
+    from core.models import CompanySettings
+    company = CompanySettings.load()
     buf = io.BytesIO()
     pdf = SimpleDocTemplate(buf, pagesize=A4, leftMargin=18 * mm, rightMargin=18 * mm,
                             topMargin=16 * mm, bottomMargin=16 * mm,
-                            title=f'{kind} {doc.number}', author=settings.COMPANY_NAME)
+                            title=f'{kind} {doc.number}', author=company.legal_name)
     styles = getSampleStyleSheet()
     h = styles['Heading1']
     h.textColor = MIDNIGHT
@@ -39,7 +40,7 @@ def render_document(doc, kind):
     small.fontSize = 9
     story = []
 
-    header = Table([[Paragraph(f'<b>{settings.COMPANY_NAME}</b><br/>{settings.COMPANY_DETAILS}', small),
+    header = Table([[Paragraph(f'<b>{company.legal_name}</b><br/>{company.address}', small),
                      Paragraph(f'<font size="18" color="#7C3AED"><b>{kind.upper()}</b></font><br/>'
                                f'N° {doc.number}<br/>Date: {doc.issue_date:%d/%m/%Y}', small)]],
                    colWidths=[100 * mm, 74 * mm])
