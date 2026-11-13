@@ -63,6 +63,8 @@ export const FR_AUDIT = {
   Close: 'Fermer', 'Something went wrong': 'Une erreur est survenue', 'Reload the page. If it happens again, tell the administrator.': "Rechargez la page. Si cela se reproduit, prévenez l'administrateur.", Reload: 'Recharger',
   Filters: 'Filtres',
   'Move to': 'Déplacer vers',
+  "Article d'imposition": "Article d'imposition",
+  "Main navigation": "Navigation principale", "Close menu": "Fermer le menu", "User menu": "Menu utilisateur", "Open menu": "Ouvrir le menu", "Clear": "Effacer", "Loading": "Chargement", "Search record…": "Rechercher un enregistrement…", "Contact sources": "Sources de contacts", "Contact statuses": "Statuts de contacts", "Activity outcomes": "Résultats d'activité", "Search name, skill…": "Rechercher nom, compétence…", "Edit account": "Modifier le compte", "Search accounts…": "Rechercher des comptes…", "Search activities…": "Rechercher des activités…", "Edit activity": "Modifier l'activité", "Edit contact": "Modifier le contact", "Search name, email, phone…": "Rechercher nom, e-mail, téléphone…", "Edit project": "Modifier le projet", "Edit task": "Modifier la tâche", "Search description, partner…": "Rechercher description, partenaire…", "Edit deal": "Modifier l'affaire", "DA": "DA", "Search number or client…": "Rechercher numéro ou client…", "PDF": "PDF", "Edit lead": "Modifier le prospect", "Search name, phone, handle…": "Rechercher nom, téléphone, pseudo…",
 };
 
 export const AR_AUDIT = {
@@ -128,4 +130,6 @@ export const AR_AUDIT = {
   Close: 'إغلاق', 'Something went wrong': 'حدث خطأ ما', 'Reload the page. If it happens again, tell the administrator.': 'أعد تحميل الصفحة. إذا تكرر ذلك فأبلغ المسؤول.', Reload: 'إعادة التحميل',
   Filters: 'عوامل التصفية',
   'Move to': 'نقل إلى',
+  "Article d'imposition": 'رقم المادة الضريبية', Contribution: 'مساهمة',
+  "Main navigation": "التنقل الرئيسي", "Close menu": "إغلاق القائمة", "User menu": "قائمة المستخدم", "Open menu": "فتح القائمة", "Clear": "مسح", "Loading": "جارٍ التحميل", "Search record…": "ابحث عن سجل…", "Contact sources": "مصادر جهات الاتصال", "Contact statuses": "حالات جهات الاتصال", "Activity outcomes": "نتائج الأنشطة", "Search name, skill…": "ابحث بالاسم أو المهارة…", "Edit account": "تعديل الحساب", "Search accounts…": "ابحث في الحسابات…", "Search activities…": "ابحث في الأنشطة…", "Edit activity": "تعديل النشاط", "Edit contact": "تعديل جهة الاتصال", "Search name, email, phone…": "ابحث بالاسم أو البريد أو الهاتف…", "Edit project": "تعديل المشروع", "Edit task": "تعديل المهمة", "Search description, partner…": "ابحث بالوصف أو الشريك…", "Edit deal": "تعديل الصفقة", "DA": "دج", "Search number or client…": "ابحث بالرقم أو العميل…", "PDF": "PDF", "Edit lead": "تعديل العميل المحتمل", "Search name, phone, handle…": "ابحث بالاسم أو الهاتف أو المعرّف…",
 };

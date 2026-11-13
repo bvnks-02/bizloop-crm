@@ -52,4 +52,6 @@ jobs:
       - run: npm ci
       - run: npm run lint
       - run: npm run check:format
+      - run: npm run check:i18n
+      - run: npm run check:guard
       - run: npm run build
