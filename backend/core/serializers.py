@@ -21,6 +21,11 @@ class LoginSerializer(TokenObtainPairSerializer):
                 attrs[self.username_field] = matches[0]
         return super().validate(attrs)
 
+    @classmethod
+    def get_token(cls, user):
+        from .authentication import stamp
+        return stamp(super().get_token(user), user)
+
 
 def validate_unique_email(value, instance=None):
     """Emails are unique, case-insensitive (audit B2-09)."""
@@ -64,8 +69,8 @@ class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
         fields = ['role', 'branch', 'job_title', 'phone', 'skills', 'employee_id', 'default_commission_rate',
-                  'language', 'dark_mode', 'notify_telegram', 'telegram_linked']
-        read_only_fields = ['telegram_linked']
+                  'language', 'dark_mode', 'notify_telegram', 'telegram_linked', 'must_change_password']
+        read_only_fields = ['telegram_linked', 'must_change_password']
 
     telegram_linked = serializers.SerializerMethodField()
 
@@ -142,7 +147,8 @@ class UserSerializer(serializers.ModelSerializer):
         user = User(**validated)
         user.set_password(password)
         user.save()
-        Profile.objects.filter(user=user).update(**profile)
+        # The CEO chose this password, so the person must pick their own at first sign-in (audit B2-04).
+        Profile.objects.filter(user=user).update(**profile, must_change_password=True)
         user.refresh_from_db()
         return user
 
@@ -150,6 +156,7 @@ class UserSerializer(serializers.ModelSerializer):
     def update(self, instance, validated):
         profile = validated.pop('profile', None)
         password = validated.pop('password', None)
+        was_active = instance.is_active
         for k, v in validated.items():
             setattr(instance, k, v)
         if password:
@@ -160,6 +167,13 @@ class UserSerializer(serializers.ModelSerializer):
             for k, v in profile.items():
                 setattr(p, k, v)
             p.save()
+        if password or (was_active and not instance.is_active):
+            # A reset password or a deactivation ends every open session of that person (audit B1-04).
+            from .authentication import end_sessions
+            end_sessions(instance)
+            if password:
+                Profile.objects.filter(user=instance).update(must_change_password=True)
+            instance.profile.refresh_from_db()
         return instance
 
 

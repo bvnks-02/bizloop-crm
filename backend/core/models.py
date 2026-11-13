@@ -55,6 +55,11 @@ class Profile(models.Model):
     notify_telegram = models.BooleanField(default=True)
     telegram_chat_id = models.CharField(max_length=40, blank=True)
     telegram_link_code = models.CharField(max_length=20, default=new_link_code, unique=True)
+    # Set when someone else chose the password (new account, reset); the person must pick their own (B2-04).
+    must_change_password = models.BooleanField(default=False)
+    # Every token carries the version it was issued under; bumping it (password change, deactivation,
+    # "sign out everywhere") refuses all earlier tokens, access tokens included (B1-04).
+    session_version = models.PositiveIntegerField(default=0, editable=False)
 
     def __str__(self):
         return f'{self.user.get_username()} ({self.role})'

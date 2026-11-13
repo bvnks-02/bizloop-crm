@@ -62,7 +62,8 @@ class Command(BaseCommand):
             user = User.objects.create_superuser(username=username, password=password,
                                                  email=os.environ.get('BIZLOOP_CEO_EMAIL', ''),
                                                  first_name=os.environ.get('BIZLOOP_CEO_FIRST_NAME', ''))
-            Profile.objects.filter(user=user).update(role=Role.CEO)
+            # The password sits in .env: force a new one at first sign-in (audit B1-10).
+            Profile.objects.filter(user=user).update(role=Role.CEO, must_change_password=True)
             self.stdout.write(self.style.SUCCESS(f'Created CEO user "{username}"'))
         # Legacy activities only had a contact; link them to that contact's account too.
         from django.db.models import OuterRef, Subquery

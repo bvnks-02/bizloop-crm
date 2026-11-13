@@ -44,7 +44,8 @@ class AuditIntegrityTests(BizloopTestCase):
         me.save()
         r = self.client.post('/api/auth/change-password/', {'current_password': 'x-old-password-1',
                                                             'new_password': 'a-brand-new-pass-9'})
-        self.assertEqual(r.status_code, 204, getattr(r, 'data', None))
+        self.assertEqual(r.status_code, 200, getattr(r, 'data', None))  # fresh tokens since 1.9
+        self.assertIn('access', r.data)
         self.assertTrue(self.user_rows(me).filter(changes__password='changed').exists())
 
     def test_quote_sent_moves_deal_with_an_audit_row(self):

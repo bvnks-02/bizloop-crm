@@ -16,10 +16,74 @@ from .serializers import (AuditLogSerializer, ChangePasswordSerializer, Director
 User = get_user_model()
 
 
+def client_ip(request):
+    """The address our nginx saw, per REST_FRAMEWORK['NUM_PROXIES'] (same rule as the throttle)."""
+    return ScopedRateThrottle().get_ident(request)
+
+
 class LoginView(TokenObtainPairView):
+    """Sign-in with a per-IP throttle, a per-username lockout counted in the database, and every attempt in the
+    audit log (audit B1-03, B2-11)."""
     serializer_class = LoginSerializer
     throttle_classes = [ScopedRateThrottle]
     throttle_scope = 'login'
+
+    def post(self, request, *args, **kwargs):
+        from datetime import timedelta
+
+        from django.conf import settings
+        from django.utils import timezone
+        login = str(request.data.get('username') or '').strip().lower()[:150]
+        ip = client_ip(request)
+        since = timezone.now() - timedelta(minutes=settings.LOGIN_LOCKOUT_MINUTES)
+        failures = AuditLog.objects.filter(action=AuditLog.Action.LOGIN, model='auth.login', object_repr=login,
+                                           changes__result='failed', created_at__gte=since).count()
+        if login and failures >= settings.LOGIN_LOCKOUT_ATTEMPTS:
+            self._log(None, login, ip, 'locked')
+            return Response({'detail': f'Too many failed attempts. Try again in {settings.LOGIN_LOCKOUT_MINUTES} '
+                                       'minutes or ask the CEO to reset your password.'}, status=429)
+        try:
+            response = super().post(request, *args, **kwargs)
+        except Exception:
+            self._log(None, login, ip, 'failed')
+            raise
+        user = User.objects.select_related('profile').filter(pk=self._user_id(response)).first()
+        self._log(user, login, ip, 'ok')
+        if user is not None and hasattr(user, 'profile'):
+            response.data['must_change_password'] = user.profile.must_change_password
+        return response
+
+    @staticmethod
+    def _user_id(response):
+        from rest_framework_simplejwt.tokens import AccessToken
+        return AccessToken(response.data['access'])['user_id']
+
+    def _log(self, user, login, ip, result):
+        AuditLog.objects.create(actor=user, action=AuditLog.Action.LOGIN, model='auth.login',
+                                object_id=str(user.pk) if user else '', object_repr=login,
+                                changes={'result': result, 'ip': ip,
+                                         'agent': self.request.META.get('HTTP_USER_AGENT', '')[:200]})
+
+
+class LogoutView(APIView):
+    """Blacklist this device's refresh token; `everywhere: true` ends every session of the user (B1-04)."""
+    def post(self, request):
+        from rest_framework_simplejwt.exceptions import TokenError
+        from rest_framework_simplejwt.tokens import RefreshToken
+
+        from .authentication import end_sessions
+        if str(request.data.get('everywhere', '')).lower() in ('true', '1'):
+            end_sessions(request.user)
+            record(request.user, AuditLog.Action.UPDATE, request.user, {'sessions': 'ended everywhere'})
+            return Response(status=status.HTTP_204_NO_CONTENT)
+        try:
+            token = RefreshToken(request.data.get('refresh') or '')
+        except TokenError:
+            return Response(status=status.HTTP_204_NO_CONTENT)  # already invalid: nothing to end
+        if str(token.get('user_id')) != str(request.user.pk):
+            return Response({'detail': 'This is not your session.'}, status=400)
+        token.blacklist()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 def user_snapshot(user):
@@ -51,10 +115,15 @@ class ChangePasswordView(APIView):
     def post(self, request):
         s = ChangePasswordSerializer(data=request.data, context={'request': request})
         s.is_valid(raise_exception=True)
+        from .authentication import end_sessions, issue_tokens
+        from .models import Profile
         request.user.set_password(s.validated_data['new_password'])
         request.user.save()
-        record(request.user, AuditLog.Action.UPDATE, request.user, {'password': 'changed'})
-        return Response(status=status.HTTP_204_NO_CONTENT)
+        Profile.objects.filter(user=request.user).update(must_change_password=False)
+        # Every other device is signed out; this one gets a fresh pair (audit B1-04).
+        end_sessions(request.user)
+        record(request.user, AuditLog.Action.UPDATE, request.user, {'password': 'changed', 'sessions': 'ended'})
+        return Response(issue_tokens(request.user))
 
 
 class PeoplePermission(RolePermission):
@@ -87,8 +156,10 @@ class UserViewSet(UserAuditMixin, viewsets.ModelViewSet):
 
     def perform_destroy(self, instance):
         # People are deactivated, never deleted: their records must keep an owner (constitution III/IV).
+        from .authentication import end_sessions
         instance.is_active = False
         instance.save(update_fields=['is_active'])
+        end_sessions(instance)
         record(self.request.user, AuditLog.Action.UPDATE, instance, {'is_active': [True, False]})
 
     @action(detail=False, methods=['get'])

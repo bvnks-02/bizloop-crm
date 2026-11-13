@@ -56,6 +56,7 @@ api = [
     path('auth/refresh/', TokenRefreshView.as_view(), name='token_refresh'),
     path('auth/me/', core_views.MeView.as_view(), name='me'),
     path('auth/change-password/', core_views.ChangePasswordView.as_view(), name='change-password'),
+    path('auth/logout/', core_views.LogoutView.as_view(), name='logout'),
     path('company/', core_views.CompanySettingsView.as_view(), name='company-settings'),
     path('company/logo/', core_views.CompanyLogoView.as_view(), name='company-logo'),
     path('health/', core_views.HealthView.as_view(), name='health'),

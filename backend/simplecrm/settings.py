@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',  # logout and ended sessions (audit B1-04)
     'django_filters',
     'drf_spectacular',
     'core',
@@ -133,7 +134,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'core.authentication.SessionAwareJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -153,6 +154,10 @@ REST_FRAMEWORK = {
         'login': os.environ.get('THROTTLE_LOGIN', '10/minute'),
         'voice': os.environ.get('THROTTLE_VOICE', '60/hour'),
     },
+    # Client IP for throttling = the address our own nginx saw (audit B1-03). nginx appends it to
+    # X-Forwarded-For, so a client-sent header cannot pick its bucket. 1 = nginx is the edge; 2 = Caddy/another
+    # proxy in front of nginx (BEHIND_PROXY=1).
+    'NUM_PROXIES': int(os.environ.get('API_PROXY_DEPTH', '1')),
     'COERCE_DECIMAL_TO_STRING': True,
     'DATETIME_FORMAT': '%Y-%m-%dT%H:%M:%S%z',
 }
@@ -160,10 +165,16 @@ if DEBUG:
     REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES'].append(
         'rest_framework.authentication.SessionAuthentication')
 
+# Failed sign-ins per username before the account is locked for LOGIN_LOCKOUT_MINUTES (counted in the
+# database, so it holds across gunicorn workers and IPs; audit B1-03).
+LOGIN_LOCKOUT_ATTEMPTS = int(os.environ.get('LOGIN_LOCKOUT_ATTEMPTS', '5'))
+LOGIN_LOCKOUT_MINUTES = int(os.environ.get('LOGIN_LOCKOUT_MINUTES', '15'))
+
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.environ.get('JWT_ACCESS_MINUTES', '30'))),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=int(os.environ.get('JWT_REFRESH_DAYS', '14'))),
     'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
 }
 
