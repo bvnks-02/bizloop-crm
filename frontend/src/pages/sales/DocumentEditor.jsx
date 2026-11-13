@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Button, ErrorBox, Field, IconButton, Input, Modal, Select, Textarea, useToast } from '../../components/ui';
 import RemoteSelect from '../../components/ui/RemoteSelect';
 import { api } from '../../lib/api';
-import { money, toInputDate, today } from '../../lib/format';
+import { centsToString, documentTotals, lineAmount, money, toInputDate, today } from '../../lib/format';
 import { useOptions, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 
@@ -33,9 +33,8 @@ export default function DocumentEditor({ kind, initial = {}, onClose, onSaved })
     return next;
   }));
 
-  const subtotal = lines.reduce((s, l) => s + (Number(l.quantity) || 0) * (Number(l.unit_price) || 0), 0);
-  const taxable = Math.max(subtotal - (Number(doc.discount) || 0), 0);
-  const total = taxable * (1 + (Number(doc.tax_rate) || 0) / 100);
+  // Same rule as the server (each line rounded first), in exact cents (audit F5-04, B4-14).
+  const { subtotal, tax, total } = documentTotals(lines, doc.discount, doc.tax_rate);
 
   const save = useSave(() => {
     const body = {
@@ -91,7 +90,7 @@ export default function DocumentEditor({ kind, initial = {}, onClose, onSaved })
                 <Input className="col-span-12 sm:col-span-4" placeholder={t('Description')} value={l.description} onChange={(e) => setLine(i, 'description', e.target.value)} />
                 <Input className="col-span-3 sm:col-span-1" type="number" min="0.01" step="0.01" aria-label={t('Qty')} value={l.quantity} onChange={(e) => setLine(i, 'quantity', e.target.value)} />
                 <Input className="col-span-5 sm:col-span-2" type="number" min="0" step="0.01" aria-label={t('Unit price')} placeholder="DA" value={l.unit_price} onChange={(e) => setLine(i, 'unit_price', e.target.value)} />
-                <span className="col-span-3 flex items-center justify-end text-sm tabular-nums sm:col-span-1">{money((Number(l.quantity) || 0) * (Number(l.unit_price) || 0), { compact: true })}</span>
+                <span className="col-span-3 flex items-center justify-end text-sm tabular-nums sm:col-span-1">{money(centsToString(lineAmount(l.quantity, l.unit_price)))}</span>
                 <IconButton className="col-span-1" icon={Trash2} label={t('Remove line')} onClick={() => setLines((ls) => ls.filter((_, j) => j !== i))} disabled={lines.length === 1} />
               </div>
             ))}
@@ -107,6 +106,7 @@ export default function DocumentEditor({ kind, initial = {}, onClose, onSaved })
               <Input type="number" min="0" step="0.01" className="w-36 text-end" value={doc.discount} onChange={(e) => set('discount', e.target.value)} /></div>
             <div className="flex items-center justify-between gap-3"><span>{t('Tax')} %</span>
               <Input type="number" min="0" max="100" step="0.01" className="w-36 text-end" value={doc.tax_rate} onChange={(e) => set('tax_rate', e.target.value)} /></div>
+            <div className="flex justify-between text-ink-500"><span>{t('Tax')}</span><span className="tabular-nums">{money(tax)}</span></div>
             <div className="flex justify-between border-t border-ink-200 dark:border-ink-700 pt-3 text-base font-bold"><span>{t('Total')}</span><span className="tabular-nums">{money(total)}</span></div>
           </div>
         </div>

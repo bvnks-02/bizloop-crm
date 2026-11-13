@@ -73,7 +73,7 @@ export default function DocumentDetail({ kind }) {
             <tfoot className="text-sm">
               <tr><td colSpan={3} className="px-4 pt-4 text-end text-ink-500">{t('Subtotal')}</td><td className="px-4 pt-4 text-end tabular-nums">{money(doc.subtotal)}</td></tr>
               {Number(doc.discount) > 0 && <tr><td colSpan={3} className="px-4 pt-1 text-end text-ink-500">{t('Discount')}</td><td className="px-4 pt-1 text-end tabular-nums">−{money(doc.discount)}</td></tr>}
-              {Number(doc.tax_rate) > 0 && <tr><td colSpan={3} className="px-4 pt-1 text-end text-ink-500">{t('Tax')} {Number(doc.tax_rate)}%</td><td className="px-4 pt-1 text-end tabular-nums">{money((doc.subtotal - doc.discount) * doc.tax_rate / 100)}</td></tr>}
+              {Number(doc.tax_rate) > 0 && <tr><td colSpan={3} className="px-4 pt-1 text-end text-ink-500">{t('Tax')} {Number(doc.tax_rate)}%</td><td className="px-4 pt-1 text-end tabular-nums">{money(doc.tax_amount)}</td></tr>}
               <tr><td colSpan={3} className="px-4 py-3 text-end font-bold">{t('Total')}</td><td className="px-4 py-3 text-end text-base font-bold tabular-nums">{money(doc.total)}</td></tr>
               {!isQuote && Number(doc.amount_credited) > 0 && <tr><td colSpan={3} className="px-4 pt-1 text-end text-ink-500">{t('Credited')}</td><td className="px-4 pt-1 text-end tabular-nums">−{money(doc.amount_credited)}</td></tr>}
               {!isQuote && <tr className="bg-ink-50 dark:bg-ink-800/50"><td colSpan={3} className="px-4 py-3 text-end font-semibold">{t('Balance due')}</td><td className="px-4 py-3 text-end font-bold tabular-nums text-brand">{money(doc.balance_due)}</td></tr>}

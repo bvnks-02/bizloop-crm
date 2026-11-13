@@ -4,7 +4,7 @@ import { Badge, Button, Card, CardHeader, ConfirmDialog, ErrorBox, Field, Input,
 import { FormModal } from '../../components/ui/Form';
 import { api, download } from '../../lib/api';
 import { PAYMENT_METHODS } from '../../lib/choices';
-import { date, money, today } from '../../lib/format';
+import { date, documentTotals, money, today } from '../../lib/format';
 import { useOptions, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 
@@ -15,7 +15,7 @@ function CreditNoteModal({ doc, onClose, invalidate }) {
   const [lines, setLines] = useState(doc.lines.map((l) => ({ ...l, pick: false })));
   const set = (i, patch) => setLines(lines.map((l, j) => (j === i ? { ...l, ...patch } : l)));
   const picked = lines.filter((l) => l.pick && Number(l.quantity) > 0);
-  const subtotal = picked.reduce((s, l) => s + Number(l.quantity) * Number(l.unit_price), 0);
+  const { subtotal } = documentTotals(picked, 0, 0);
   const create = useSave(() => api.post('/credit-notes/', {
     invoice: doc.id, reason,
     lines: picked.map(({ service, description, quantity, unit_price }) => ({ service, description, quantity, unit_price })),

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
 import { FormModal } from '../../components/ui/Form';
 import { CATEGORY_KINDS, labelOf, MONEY_ACCOUNT_KINDS } from '../../lib/choices';
-import { money } from '../../lib/format';
+import { money, sumMoney } from '../../lib/format';
 import { useForms } from '../../lib/forms';
 import { useList } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
@@ -16,7 +16,7 @@ export default function MoneyAccounts() {
   const [editing, setEditing] = useState(null);
   const [editingCat, setEditingCat] = useState(null);
   if (accounts.isLoading) return <Loading />;
-  const total = (accounts.data || []).reduce((s, a) => s + Number(a.balance || 0), 0);
+  const total = sumMoney((accounts.data || []).map((a) => a.balance));
   return (
     <div className="space-y-8">
       <PageHeader title={t('Money accounts')} subtitle={`${t('Total capital')}: ${money(total)}`}

@@ -38,6 +38,11 @@ class MoneyAccountViewSet(FinanceViewSet):
             row['balance'] = str(services.q2(balances.get(row['id'])))
         return Response(data)
 
+    def retrieve(self, request, *args, **kwargs):
+        data = self.get_serializer(self.get_object()).data
+        data['balance'] = str(services.q2(account_balances().get(data['id'])))  # was null on retrieve (B5-13)
+        return Response(data)
+
     def perform_destroy(self, instance):
         if instance.transactions.exists():
             raise serializers.ValidationError('This account has transactions; deactivate it instead.')
@@ -127,7 +132,7 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
         ws.append(['Date', 'Kind', 'Amount (DA)', 'Signed (DA)', 'Account', 'Category', 'Branch', 'Project',
                    'Campaign', 'Partner', 'Description', 'Void', 'Void reason'])
         for t in self.filter_queryset(self.get_queryset()).iterator(chunk_size=500):
-            ws.append([t.date, t.get_kind_display(), float(t.amount), float(t.signed_amount), t.money_account.name,
+            ws.append([t.date, t.get_kind_display(), t.amount, t.signed_amount, t.money_account.name,  # Decimal, B5-13
                        t.category.name if t.category_id else '', t.branch, t.project.name if t.project_id else '',
                        t.campaign.name if t.campaign_id else '', t.partner, t.description, t.voided, t.void_reason])
         buf = io.BytesIO()

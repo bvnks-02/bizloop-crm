@@ -31,6 +31,26 @@ def money(value, currency='DA'):
     return f'{text}{NBSP}{currency}' if currency else text
 
 
+def money_compact(value, currency='DA'):
+    """Dashboard cards: `1,4 M DA`, `365 K DA`, `951 DA`. Same rule as `money(v, {compact: true})` in the UI."""
+    q = to_cents(value)
+    sign = '-' if q < 0 else ''
+    v = abs(q)
+    half = lambda x: int(x.quantize(Decimal(1), rounding=ROUND_HALF_UP))  # noqa: E731
+    if v < 1000:
+        text = group(str(half(v)))
+    else:
+        # 999 600 rounds to 1 000 K, so pick the unit after rounding.
+        unit, size = ('K', Decimal(1000)) if half(v / 1000) < 1000 else ('M', Decimal(1000000))
+        tenths = half(v * 10 / size)
+        if tenths >= 100:
+            text = f'{group(str(half(v / size)))}{NBSP}{unit}'
+        else:
+            whole, dec = divmod(tenths, 10)
+            text = f"{whole}{',' + str(dec) if dec else ''}{NBSP}{unit}"
+    return f'{sign}{text}{NBSP}{currency}' if currency else f'{sign}{text}'
+
+
 def day(value):
     return value.strftime('%d/%m/%Y') if value else ''
 

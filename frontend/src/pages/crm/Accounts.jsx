@@ -29,7 +29,7 @@ export default function Accounts() {
                 <span className="block text-xs text-ink-500">{r.city || r.email || ''}</span></span></span>) },
           { key: 'industry', label: 'Industry', hideOnMobile: true, render: (r) => (r.industry ? t(labelOf(INDUSTRIES, r.industry)) : '—') },
           { key: 'contacts_count', label: 'Contacts', hideOnMobile: true },
-          can('sales') && { key: 'open_deals_value', label: 'Open deals', hideOnMobile: true, render: (r) => (r.open_deals_value ? money(r.open_deals_value, { compact: true }) : '—') },
+          can('sales') && { key: 'open_deals_value', label: 'Open deals', hideOnMobile: true, render: (r) => (r.open_deals_value ? money(r.open_deals_value) : '—') },
           { key: 'last_activity', label: 'Last activity', hideOnMobile: true, render: (r) => relative(r.last_activity) },
           { key: 'isActive', label: 'Status', render: (r) => <Badge tone={r.isActive ? 'green' : 'gray'}>{t(r.isActive ? 'Active' : 'Inactive')}</Badge> },
         ]} />

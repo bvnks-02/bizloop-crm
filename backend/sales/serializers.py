@@ -107,6 +107,7 @@ class DocumentSerializer(serializers.ModelSerializer):
     lines = LineSerializer(many=True)
     account_name = serializers.CharField(source='account.name', read_only=True)
     contact_name = serializers.SerializerMethodField()
+    tax_amount = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)  # audit F5-04
     line_model = None
     line_fk = None  # name of the line's foreign key when it is not the model name
 
@@ -159,7 +160,7 @@ class QuoteSerializer(DocumentSerializer):
     class Meta:
         model = Quote
         fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'status',
-                  'issue_date', 'valid_until', 'discount', 'tax_rate', 'notes', 'subtotal', 'total', 'lines',
+                  'issue_date', 'valid_until', 'discount', 'tax_rate', 'notes', 'subtotal', 'tax_amount', 'total', 'lines',
                   'created_at']
         read_only_fields = ['number', 'subtotal', 'total', 'created_at']
 
@@ -253,7 +254,7 @@ class InvoiceSerializer(DocumentSerializer):
         model = Invoice
         fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'quote',
                   'project', 'project_name', 'status', 'issue_date', 'due_date', 'discount', 'tax_rate', 'notes',
-                  'subtotal', 'total', 'amount_paid', 'amount_credited', 'net_total', 'balance_due', 'refundable',
+                  'subtotal', 'tax_amount', 'total', 'amount_paid', 'amount_credited', 'net_total', 'balance_due', 'refundable',
                   'lines', 'payments', 'refunds', 'credit_notes', 'seller', 'buyer', 'created_at']
         # Status only moves through the issue/void actions and payments (audit B4-01).
         read_only_fields = ['number', 'status', 'subtotal', 'total', 'amount_paid', 'amount_credited', 'created_at']
@@ -279,7 +280,7 @@ class CreditNoteSerializer(DocumentSerializer):
     class Meta:
         model = CreditNote
         fields = ['id', 'number', 'invoice', 'invoice_number', 'account', 'account_name', 'contact', 'contact_name',
-                  'status', 'issue_date', 'reason', 'tax_rate', 'notes', 'subtotal', 'total', 'lines', 'created_at']
+                  'status', 'issue_date', 'reason', 'tax_rate', 'notes', 'subtotal', 'tax_amount', 'total', 'lines', 'created_at']
         read_only_fields = ['number', 'account', 'contact', 'status', 'issue_date', 'tax_rate', 'subtotal', 'total',
                             'created_at']
 

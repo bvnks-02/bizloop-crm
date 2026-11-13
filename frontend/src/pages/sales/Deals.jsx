@@ -8,7 +8,7 @@ import { FormModal } from '../../components/ui/Form';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { BRANCHES, DEAL_STAGES, labelOf } from '../../lib/choices';
-import { date, money } from '../../lib/format';
+import { date, money, sumMoney } from '../../lib/format';
 import { useList, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 
@@ -45,7 +45,7 @@ function Board({ branch }) {
         <div className="flex min-w-max gap-4">
           {OPEN.map((stage) => {
             const items = deals.filter((d) => d.stage === stage);
-            const total = items.reduce((s, d) => s + Number(d.value || 0), 0);
+            const total = sumMoney(items.map((d) => d.value));
             return (
               <section key={stage} aria-label={t(labelOf(DEAL_STAGES, stage))}
                 onDragOver={(e) => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(null)} onDrop={() => drop(stage)}
