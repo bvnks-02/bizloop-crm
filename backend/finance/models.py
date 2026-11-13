@@ -79,8 +79,11 @@ class Transaction(models.Model):
                                  related_name='transactions')
     payment = models.OneToOneField('sales.Payment', null=True, blank=True, on_delete=models.PROTECT,
                                    related_name='transaction')
-    commission = models.OneToOneField('Commission', null=True, blank=True, on_delete=models.PROTECT,
-                                      related_name='transaction')
+    # A commission is paid in several payouts as the client pays (audit B5-03): one transaction per payout.
+    commission = models.ForeignKey('Commission', null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name='transactions')
+    commission_payout = models.OneToOneField('CommissionPayout', null=True, blank=True, on_delete=models.PROTECT,
+                                             related_name='transaction')
     refund = models.OneToOneField('sales.Refund', null=True, blank=True, on_delete=models.PROTECT,
                                   related_name='transaction')
     recurring = models.ForeignKey('RecurringExpense', null=True, blank=True, on_delete=models.SET_NULL,
@@ -215,3 +218,20 @@ class Commission(models.Model):
 
     def __str__(self):
         return f'{self.contributor} · {self.project}'
+
+
+class CommissionPayout(models.Model):
+    """One payment to a contributor against an approved commission (audit B5-03). Reversed, never deleted (B5-04)."""
+    commission = models.ForeignKey(Commission, on_delete=models.PROTECT, related_name='payouts')
+    amount = models.DecimalField(**MONEY)
+    date = models.DateField(default=timezone.localdate)
+    money_account = models.ForeignKey(MoneyAccount, on_delete=models.PROTECT, related_name='+')
+    paid_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    voided = models.BooleanField(default=False)
+    void_reason = models.CharField(max_length=200, blank=True)
+    voided_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    voided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['date', 'id']

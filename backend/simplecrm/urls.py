@@ -61,6 +61,7 @@ api = [
     path('search/', SearchView.as_view(), name='search'),
     path('dashboard/', DashboardView.as_view(), name='dashboard'),
     path('finance/reports/<str:report>/', finance_views.ReportView.as_view(), name='finance-report'),
+    path('me/commissions/', finance_views.MyCommissionsView.as_view(), name='my-commissions'),
     path('voice/', VoiceView.as_view(), name='voice'),
     path('voice/status/', VoiceStatusView.as_view(), name='voice-status'),
     path('voice/<int:pk>/confirm/', VoiceConfirmView.as_view(), name='voice-confirm'),

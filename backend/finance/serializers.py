@@ -6,7 +6,7 @@ from rest_framework.exceptions import PermissionDenied
 from core.roles import PAYOUT_APPROVER_ROLES, has_role
 from core.serializers import UserMiniSerializer
 
-from .models import Budget, Category, Commission, MoneyAccount, RecurringExpense, Transaction
+from .models import Budget, Category, Commission, CommissionPayout, MoneyAccount, RecurringExpense, Transaction
 
 
 class MoneyAccountSerializer(serializers.ModelSerializer):
@@ -136,16 +136,46 @@ class BudgetSerializer(serializers.ModelSerializer):
         fields = ['id', 'category', 'category_name', 'monthly_limit', 'alert_percent']
 
 
-class CommissionSerializer(serializers.ModelSerializer):
+class CommissionPayoutSerializer(serializers.ModelSerializer):
+    money_account_name = serializers.CharField(source='money_account.name', read_only=True)
+
+    class Meta:
+        model = CommissionPayout
+        fields = ['id', 'amount', 'date', 'money_account', 'money_account_name', 'voided', 'void_reason']
+        read_only_fields = fields
+
+
+class CommissionMoneyMixin(serializers.Serializer):
+    """Earned so far (follows client cash), paid out, and due now (audit B5-03)."""
+    earned = serializers.SerializerMethodField()
+    paid_to_date = serializers.SerializerMethodField()
+    due = serializers.SerializerMethodField()
+
+    def get_earned(self, obj):
+        from .services import compute_commission_amount
+        return None if obj.status == Commission.Status.CANCELLED else str(compute_commission_amount(obj))
+
+    def get_paid_to_date(self, obj):
+        from .services import commission_paid
+        return str(commission_paid(obj))
+
+    def get_due(self, obj):
+        from .services import commission_due
+        return str(commission_due(obj))
+
+
+class CommissionSerializer(CommissionMoneyMixin, serializers.ModelSerializer):
     contributor_detail = UserMiniSerializer(source='contributor', read_only=True)
     project_name = serializers.CharField(source='project.name', read_only=True)
     estimated_amount = serializers.SerializerMethodField()
+    payouts = CommissionPayoutSerializer(many=True, read_only=True)
 
     class Meta:
         model = Commission
         fields = ['id', 'project', 'project_name', 'contributor', 'contributor_detail', 'role_description', 'basis',
-                  'rate', 'fixed_amount', 'amount', 'estimated_amount', 'status', 'paid_at', 'notes', 'created_by',
-                  'approved_by', 'approved_by_name', 'approved_at', 'paid_by', 'created_at']
+                  'rate', 'fixed_amount', 'amount', 'estimated_amount', 'earned', 'paid_to_date', 'due', 'payouts',
+                  'status', 'paid_at', 'notes', 'created_by', 'approved_by', 'approved_by_name', 'approved_at',
+                  'paid_by', 'created_at']
         # Status moves only through the approve / pay / cancel actions (audit B5-01).
         read_only_fields = ['amount', 'status', 'paid_at', 'created_by', 'approved_by', 'approved_at', 'paid_by',
                             'created_at']
@@ -156,9 +186,7 @@ class CommissionSerializer(serializers.ModelSerializer):
         u = obj.approved_by
         return (u.get_full_name() or u.username) if u else None
 
-    def get_estimated_amount(self, obj):
-        if obj.status == Commission.Status.PAID:
-            return str(obj.amount)
+    def get_estimated_amount(self, obj):  # kept for older clients; same as `earned`
         from .services import compute_commission_amount
         return str(compute_commission_amount(obj))
 
@@ -169,8 +197,36 @@ class CommissionSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     {f: f'A {self.instance.get_status_display().lower()} commission cannot be changed; '
                         'cancel it and propose a new one.' for f in locked})
-        basis = attrs.get('basis', getattr(self.instance, 'basis', None))
+        basis = attrs.get('basis', getattr(self.instance, 'basis', None) or Commission.Basis.PERCENT_REVENUE)
+        contributor = attrs.get('contributor', getattr(self.instance, 'contributor', None))
+        if self.instance is None and 'rate' not in attrs and basis != Commission.Basis.FIXED and contributor:
+            profile = getattr(contributor, 'profile', None)  # prefill from the person's default rate (B5-03)
+            attrs['rate'] = profile.default_commission_rate if profile else 0
         rate = attrs.get('rate', getattr(self.instance, 'rate', 0))
-        if basis != Commission.Basis.FIXED and not (0 < rate <= 100):
-            raise serializers.ValidationError({'rate': 'Enter a percentage between 0 and 100.'})
+        if basis != Commission.Basis.FIXED:
+            if not (0 < rate <= 100):
+                raise serializers.ValidationError({'rate': 'Enter a percentage between 0 and 100.'})
+            project = attrs.get('project', getattr(self.instance, 'project', None))
+            others = (Commission.objects.filter(project=project, basis=basis).exclude(status=Commission.Status.CANCELLED)
+                      .exclude(pk=getattr(self.instance, 'pk', None)))
+            taken = sum((c.rate for c in others), Decimal(0))
+            if taken + rate > 100:
+                raise serializers.ValidationError(
+                    {'rate': f'The commissions on this project would add up to {taken + rate}% of the same base; '
+                             f'at most {100 - taken}% is left.'})
         return attrs
+
+
+class MyCommissionSerializer(CommissionMoneyMixin, serializers.ModelSerializer):
+    """A contributor's own view: no internal notes, no other people (audit B5-02)."""
+    project_name = serializers.CharField(source='project.name', read_only=True)
+    payouts = serializers.SerializerMethodField()
+
+    class Meta:
+        model = Commission
+        fields = ['id', 'project', 'project_name', 'role_description', 'basis', 'rate', 'fixed_amount', 'status',
+                  'earned', 'paid_to_date', 'due', 'payouts', 'created_at']
+        read_only_fields = fields
+
+    def get_payouts(self, obj):
+        return [{'id': p.id, 'amount': str(p.amount), 'date': p.date} for p in obj.payouts.all() if not p.voided]

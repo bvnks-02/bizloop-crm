@@ -29,10 +29,19 @@ def _sum(qs):
 
 # ---------------------------------------------------------------- project economics
 
+# Refunds to the client lower the project's revenue; they are not a direct cost (audit 1.7).
+REFUNDS = {'kind': Transaction.Kind.EXPENSE, 'refund__isnull': False}
+DIRECT_COSTS = {'kind': Transaction.Kind.EXPENSE, 'commission__isnull': True, 'refund__isnull': True}
+
+
+def project_revenue(tx):
+    return _sum(tx.filter(kind=Transaction.Kind.INCOME)) - _sum(tx.filter(**REFUNDS))
+
+
 def project_economics(project):
     tx = active_tx().filter(project=project)
-    revenue = _sum(tx.filter(kind=Transaction.Kind.INCOME))
-    direct = _sum(tx.filter(kind=Transaction.Kind.EXPENSE, commission__isnull=True))
+    revenue = project_revenue(tx)
+    direct = _sum(tx.filter(**DIRECT_COSTS))
     invoiced = q2(project.invoices.exclude(status='VOID').aggregate(
         s=Coalesce(Sum('total'), ZERO, output_field=MONEY_FIELD))['s'])
     commissions = q2(project.commissions.exclude(status=Commission.Status.CANCELLED).aggregate(
@@ -54,27 +63,50 @@ def _project_sum(**filters):
     return Coalesce(Subquery(rows, output_field=MONEY_FIELD), ZERO, output_field=MONEY_FIELD)
 
 
+def _paid_out():
+    from .models import CommissionPayout
+    rows = (CommissionPayout.objects.filter(commission_id=OuterRef('pk'), voided=False).order_by()
+            .values('commission_id').annotate(s=Sum('amount')).values('s')[:1])
+    return Coalesce(Subquery(rows, output_field=MONEY_FIELD), ZERO, output_field=MONEY_FIELD)
+
+
 def with_commission_bases(qs):
-    """Annotate project revenue and direct costs so a commission list costs one query (audit B5-09)."""
-    return qs.annotate(base_revenue=_project_sum(kind=Transaction.Kind.INCOME),
-                       base_direct=_project_sum(kind=Transaction.Kind.EXPENSE, commission__isnull=True))
+    """Annotate project revenue, direct costs and paid-out amount so a commission list costs one query (B5-09)."""
+    return qs.annotate(base_revenue=_project_sum(kind=Transaction.Kind.INCOME) - _project_sum(**REFUNDS),
+                       base_direct=_project_sum(**DIRECT_COSTS), base_paid=_paid_out())
 
 
 def compute_commission_amount(commission):
+    """What the contributor has earned so far: percentages follow the cash the client has actually paid."""
     if commission.basis == Commission.Basis.FIXED:
         return q2(commission.fixed_amount)
     tx = active_tx().filter(project_id=commission.project_id)
     revenue = getattr(commission, 'base_revenue', None)
     if revenue is None:
-        revenue = _sum(tx.filter(kind=Transaction.Kind.INCOME))
+        revenue = project_revenue(tx)
+    revenue = max(q2(revenue), ZERO)
     if commission.basis == Commission.Basis.PERCENT_MARGIN:
         direct = getattr(commission, 'base_direct', None)
         if direct is None:
-            direct = _sum(tx.filter(kind=Transaction.Kind.EXPENSE, commission__isnull=True))
-        base = max(q2(revenue) - q2(direct), ZERO)
+            direct = _sum(tx.filter(**DIRECT_COSTS))
+        base = max(revenue - q2(direct), ZERO)
     else:
         base = revenue
     return q2(base * commission.rate / Decimal(100))
+
+
+def commission_paid(commission):
+    paid = getattr(commission, 'base_paid', None)
+    if paid is None:
+        paid = commission.payouts.filter(voided=False).aggregate(
+            s=Coalesce(Sum('amount'), ZERO, output_field=MONEY_FIELD))['s']
+    return q2(paid)
+
+
+def commission_due(commission):
+    if commission.status not in (Commission.Status.APPROVED, Commission.Status.PAID):
+        return ZERO
+    return max(compute_commission_amount(commission) - commission_paid(commission), ZERO)
 
 
 def payout_category():
@@ -82,26 +114,55 @@ def payout_category():
     return cat
 
 
+def _settle_status(commission, earned, paid):
+    """PAID means "nothing due right now"; a later client payment makes it APPROVED (due) again."""
+    commission.amount = earned
+    commission.status = Commission.Status.PAID if paid >= earned and paid > ZERO else Commission.Status.APPROVED
+
+
 @db_transaction.atomic
-def pay_commission(commission, money_account, user, paid_on=None):
-    """Mark a commission paid and record the matching expense (it becomes a company expense)."""
-    if commission.status == Commission.Status.PAID:
-        raise ValueError('Commission already paid')
-    if commission.status != Commission.Status.APPROVED:
+def pay_commission(commission, money_account, user, amount=None, paid_on=None):
+    """Pay what is due now on an approved commission (all of it by default) as one payout (audit B5-03).
+    The caller holds the commission row lock."""
+    from .models import CommissionPayout
+    if commission.status not in (Commission.Status.APPROVED, Commission.Status.PAID):
         raise ValueError('Only an approved commission can be paid; approve it first.')
-    commission.amount = compute_commission_amount(commission)
-    if commission.amount <= ZERO:
-        raise ValueError('Commission amount is zero')
-    commission.status = Commission.Status.PAID
-    commission.paid_at = paid_on or timezone.localdate()
-    commission.paid_by = user
-    commission.save()
-    return Transaction.objects.create(
-        kind=Transaction.Kind.EXPENSE, amount=commission.amount, date=commission.paid_at,
+    earned = compute_commission_amount(commission)
+    paid = commission_paid(commission)
+    due = max(earned - paid, ZERO)
+    if due <= ZERO:
+        raise ValueError('Nothing is due on this commission yet: it follows what the client has paid.')
+    amount = q2(amount) if amount is not None else due
+    if amount <= ZERO or amount > due:
+        raise ValueError(f'Enter an amount between 0 and what is due ({due} DA).')
+    on = paid_on or timezone.localdate()
+    payout = CommissionPayout.objects.create(commission=commission, amount=amount, date=on,
+                                             money_account=money_account, paid_by=user)
+    tx = Transaction.objects.create(
+        kind=Transaction.Kind.EXPENSE, amount=amount, date=on,
         money_account=money_account, category=payout_category(), branch=commission.project.branch,
-        project=commission.project, commission=commission, created_by=user,
+        project=commission.project, commission=commission, commission_payout=payout, created_by=user,
         description=f'Commission: {commission.contributor.get_full_name() or commission.contributor.username}'
                     f' · {commission.project.name}')
+    _settle_status(commission, earned, paid + amount)
+    commission.paid_at, commission.paid_by = on, user
+    commission.save(update_fields=['amount', 'status', 'paid_at', 'paid_by'])
+    return payout, tx
+
+
+@db_transaction.atomic
+def reverse_payout(payout, user, reason):
+    """Undo a wrong payout (wrong account or amount): void it and its transaction (audit B5-04)."""
+    if payout.voided:
+        raise ValueError('This payout is already reversed.')
+    now = timezone.now()
+    payout.voided, payout.void_reason, payout.voided_by, payout.voided_at = True, reason, user, now
+    payout.save(update_fields=['voided', 'void_reason', 'voided_by', 'voided_at'])
+    Transaction.objects.filter(commission_payout=payout).update(voided=True, void_reason=f'Payout reversed: {reason}')
+    commission = payout.commission
+    _settle_status(commission, compute_commission_amount(commission), commission_paid(commission))
+    commission.save(update_fields=['amount', 'status'])
+    return payout
 
 
 @db_transaction.atomic
@@ -185,8 +246,10 @@ def summary():
     from sales.models import Invoice
     receivable = q2(Invoice.objects.filter(status__in=Invoice.OPEN).aggregate(
         s=Coalesce(Sum(F('total') - F('amount_credited') - F('amount_paid')), ZERO, output_field=MONEY_FIELD))['s'])
-    pending_commissions = q2(Commission.objects.filter(status__in=['PENDING', 'APPROVED']).aggregate(
-        s=Coalesce(Sum('amount'), ZERO, output_field=MONEY_FIELD))['s'])
+    # Earned and not yet paid out, on every live commission (one query; amounts follow client cash).
+    pending_commissions = q2(sum((max(compute_commission_amount(c) - commission_paid(c), ZERO)
+                                  for c in with_commission_bases(Commission.objects.exclude(status='CANCELLED'))),
+                                 ZERO))
     return {
         'capital': capital,
         'accounts': accounts,
@@ -345,8 +408,9 @@ def projects_report(limit=200):
     ids = [p['id'] for p in projects]
     tx = active_tx().filter(project_id__in=ids)
     revenue = dict(tx.filter(kind='INCOME').values_list('project_id').annotate(s=Sum('amount')))
-    direct = dict(tx.filter(kind='EXPENSE', commission__isnull=True).values_list('project_id')
-                  .annotate(s=Sum('amount')))
+    for pid, s in tx.filter(**REFUNDS).values_list('project_id').annotate(s=Sum('amount')):
+        revenue[pid] = (revenue.get(pid) or ZERO) - s
+    direct = dict(tx.filter(**DIRECT_COSTS).values_list('project_id').annotate(s=Sum('amount')))
     invoiced = dict(Invoice.objects.filter(project_id__in=ids).exclude(status='VOID')
                     .values_list('project_id').annotate(s=Sum('total')))
     comm = dict(Commission.objects.filter(project_id__in=ids).exclude(status='CANCELLED')

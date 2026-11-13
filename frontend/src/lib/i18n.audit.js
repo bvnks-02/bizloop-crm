@@ -38,6 +38,13 @@ export const FR_AUDIT = {
     "Choisissez ce qui est crédité. L'avoir est enregistré en brouillon ; son émission réduit le montant dû par le client.",
   'The credit note gets its number and can no longer be changed. The client will owe less on this invoice.':
     "L'avoir reçoit son numéro et ne peut plus être modifié. Le client devra moins sur cette facture.",
+  // 1.7 commission payouts
+  Earned: 'Acquis', 'Paid out': 'Versé', 'Due now': 'À verser', Payouts: 'Versements', Reverse: 'Annuler le versement',
+  'Reverse payout': 'Annuler un versement', 'Payout reversed': 'Versement annulé', Reversed: 'Annulé',
+  'My earnings': 'Mes commissions', 'Last payout': 'Dernier versement', 'earned so far': 'acquis à ce jour',
+  'already paid': 'déjà versé',
+  'The payout and its expense are voided and the amount becomes due again. Give a reason.':
+    'Le versement et sa dépense sont annulés ; le montant redevient à verser. Indiquez un motif.',
 };
 
 export const AR_AUDIT = {
@@ -79,7 +86,10 @@ export const AR_AUDIT = {
     'اختر ما سيتم تخفيضه. يُحفظ الإشعار الدائن كمسودة، وإصداره يُنقص المبلغ المستحق على العميل.',
   'The credit note gets its number and can no longer be changed. The client will owe less on this invoice.':
     'يحصل الإشعار الدائن على رقمه ولا يمكن تعديله بعد ذلك. سيُنقص المبلغ المستحق على هذه الفاتورة.',
+  // 1.7 commission payouts
+  Earned: 'المكتسب', 'Paid out': 'المدفوع', 'Due now': 'المستحق الآن', Payouts: 'الدفعات', Reverse: 'إلغاء الدفعة',
+  'Reverse payout': 'إلغاء دفعة', 'Payout reversed': 'تم إلغاء الدفعة', Reversed: 'ملغاة',
+  'My earnings': 'عمولاتي', 'Last payout': 'آخر دفعة', 'earned so far': 'المكتسب حتى الآن', 'already paid': 'المدفوع سابقا',
+  'The payout and its expense are voided and the amount becomes due again. Give a reason.':
+    'تُلغى الدفعة والمصروف المرتبط بها ويصبح المبلغ مستحقا من جديد. اذكر السبب.',
 };
-
-
-

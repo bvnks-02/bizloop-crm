@@ -83,8 +83,9 @@ class Command(BaseCommand):
             elif tx.amount != p.amount or tx.kind != Transaction.Kind.INCOME:
                 add('payment_transaction_amount_differs', **ref, transaction=tx.pk, tx_amount=tx.amount)
 
-        tx_by_commission = {t.commission_id: t for t in Transaction.objects.filter(commission__isnull=False,
-                                                                                  voided=False)}
+        # Several payouts per commission since 1.7: compare the sum of its live payout transactions.
+        paid_by_commission = dict(Transaction.objects.filter(commission__isnull=False, voided=False)
+                                  .values_list('commission_id').annotate(s=Sum('amount')))
         for c in Commission.objects.select_related('contributor', 'project').filter(
                 status=Commission.Status.PAID).order_by('id'):
             ref = {'commission': c.pk, 'beneficiary': c.contributor.get_username(), 'project': c.project.name,
@@ -93,11 +94,11 @@ class Command(BaseCommand):
                 add('commission_paid_without_approval', **ref, paid_at=c.paid_at)
             elif c.approved_by_id == c.contributor_id:
                 add('commission_approved_by_beneficiary', **ref)
-            tx = tx_by_commission.get(c.pk)
-            if tx is None:
+            paid = paid_by_commission.get(c.pk)
+            if paid is None:
                 add('commission_paid_without_transaction', **ref)
-            elif tx.amount != c.amount:
-                add('commission_transaction_amount_differs', **ref, transaction=tx.pk, tx_amount=tx.amount)
+            elif paid != c.amount:
+                add('commission_transaction_amount_differs', **ref, tx_amount=paid)
 
         number_re = re.compile(r'^([A-Z]+)-(\d{4})-(\d+)$')
         for model, check in ((Invoice, 'invoice_number_holes'), (Quote, 'quote_number_holes')):

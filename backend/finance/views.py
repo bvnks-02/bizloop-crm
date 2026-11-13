@@ -1,4 +1,5 @@
 import io
+from decimal import Decimal, InvalidOperation
 
 from django.db import transaction as db_transaction
 from django.http import HttpResponse
@@ -7,6 +8,7 @@ from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -169,7 +171,8 @@ class CommissionViewSet(FinanceViewSet):
     search_fields = ['project__name', 'contributor__first_name', 'contributor__username']
 
     def get_queryset(self):
-        qs = Commission.objects.select_related('project', 'contributor', 'approved_by')
+        qs = (Commission.objects.select_related('project', 'contributor', 'approved_by')
+              .prefetch_related('payouts__money_account'))
         return services.with_commission_bases(qs) if self.action in ('list', 'retrieve') else qs
 
     def get_create_kwargs(self):
@@ -188,8 +191,8 @@ class CommissionViewSet(FinanceViewSet):
         c.save(update_fields=['amount'])
 
     def perform_destroy(self, instance):
-        if instance.status == Commission.Status.PAID:
-            raise serializers.ValidationError('A paid commission cannot be deleted.')
+        if instance.status == Commission.Status.PAID or instance.payouts.exists():
+            raise serializers.ValidationError('A commission with payouts cannot be deleted; cancel it instead.')
         super().perform_destroy(instance)
 
     def _check_approver(self, c):
@@ -228,6 +231,8 @@ class CommissionViewSet(FinanceViewSet):
             c = self._locked(self.get_object().pk)
             if c.status not in (Commission.Status.PENDING, Commission.Status.APPROVED):
                 return Response({'detail': 'Only a pending or approved commission can be cancelled.'}, status=400)
+            if c.payouts.filter(voided=False).exists():
+                return Response({'detail': 'This commission has payouts; reverse them before cancelling.'}, status=400)
             if c.status == Commission.Status.APPROVED and not has_role(request.user, PAYOUT_APPROVER_ROLES):
                 raise PermissionDenied('Only the CEO can cancel an approved commission.')
             before = c.status
@@ -240,18 +245,61 @@ class CommissionViewSet(FinanceViewSet):
     def pay(self, request, pk=None):
         self._check_approver(self.get_object())
         account = get_object_or_404(MoneyAccount, pk=request.data.get('money_account'))
+        amount = request.data.get('amount') or None
+        if amount is not None:
+            try:
+                amount = Decimal(str(amount))
+            except (InvalidOperation, ValueError):
+                amount = None
+            if amount is None or not amount.is_finite():
+                return Response({'amount': 'Enter an amount.'}, status=400)
         with db_transaction.atomic():
             c = self._locked(pk)
             before = c.status
             try:
-                tx = services.pay_commission(c, account, request.user)
+                payout, tx = services.pay_commission(c, account, request.user, amount=amount)
             except ValueError as e:
                 return Response({'detail': str(e)}, status=400)
-            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, c.status], 'amount': str(c.amount)})
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, c.status], 'payout': str(payout.amount)})
             record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
+        from core.formatting import money
         from notifications.service import notify
-        notify(c.contributor, f'Commission paid: {c.amount} DA', c.project.name, link='/profile')
+        notify(c.contributor, f'Commission paid: {money(payout.amount)}', c.project.name, link='/profile')
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def reverse(self, request, pk=None):
+        """Reverse one payout (wrong account or amount): CEO only, reason required (audit B5-04)."""
+        self._check_approver(self.get_object())
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        with db_transaction.atomic():
+            c = self._locked(pk)
+            payout = c.payouts.select_for_update().filter(pk=request.data.get('payout')).first()
+            if payout is None:
+                return Response({'payout': 'Choose a payout of this commission.'}, status=400)
+            before = c.status
+            try:
+                services.reverse_payout(payout, request.user, reason)
+            except ValueError as e:
+                return Response({'detail': str(e)}, status=400)
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, c.status], 'reversed_payout':
+                                                              [payout.pk, str(payout.amount)], 'reason': reason})
+            tx = Transaction.objects.get(commission_payout=payout)
+            record(request.user, AuditLog.Action.UPDATE, tx, {'voided': [False, True], 'reason': reason})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+
+class MyCommissionsView(APIView):
+    """Every signed-in person sees their own commissions and payouts, nobody else's (audit B5-02)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .serializers import MyCommissionSerializer
+        qs = services.with_commission_bases(
+            Commission.objects.filter(contributor=request.user).select_related('project').prefetch_related('payouts'))
+        return Response(MyCommissionSerializer(qs, many=True).data)
 
 
 class ReportView(APIView):
