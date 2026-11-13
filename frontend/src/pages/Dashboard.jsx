@@ -23,6 +23,24 @@ export default function Dashboard() {
     <div className="space-y-6">
       <PageHeader title={`${t(greet)}, ${user?.first_name || user?.name}`} subtitle={t("Here's what needs your attention today.")} />
 
+      {/* Money first for roles that see it; personal work first for everyone else (audit 3.2). */}
+      <div className="flex flex-col gap-6">
+      <div className={d.finance ? 'order-1 empty:hidden' : 'order-3 empty:hidden'}>
+      {d.finance && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+          <Stat label={t('Capital')} value={money(d.finance.capital, { compact: true })} icon={CircleDollarSign} onClick={() => navigate('/finance')} />
+          <Stat label={t('Income this month')} value={money(d.finance.month_income, { compact: true })} tone="green" />
+          <Stat label={t('Expenses this month')} value={money(d.finance.month_expense, { compact: true })} tone="red" />
+          <Stat label={t('Receivable')} value={money(d.finance.receivable, { compact: true })} icon={AlertTriangle}
+            sub={Number(d.finance.receivable_overdue) > 0 ? `${money(d.finance.receivable_overdue, { compact: true })} ${t('overdue')}` : t('Unpaid invoices')}
+            tone={Number(d.finance.receivable_overdue) > 0 ? 'red' : undefined} onClick={() => navigate('/invoices?overdue=1')} />
+          <Stat label={t('Runway')} value={d.finance.runway_months ? `${number(Number(d.finance.runway_months).toFixed(1))} ${t('months')}` : Number(d.finance.capital) > 0 ? '∞' : '—'}
+            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : undefined} />
+        </div>
+      )}
+
+      </div>
+      <div className={d.finance ? 'order-2 empty:hidden' : 'order-1 empty:hidden'}>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={t('My open tasks')} value={number(d.my_tasks.open)} icon={ClipboardList}
           sub={`${d.my_tasks.due_today} ${t('due today')} · ${d.my_tasks.overdue} ${t('overdue')}`}
@@ -39,16 +57,49 @@ export default function Dashboard() {
           sub={`+${d.counts.contacts.this_month} ${t('this month')}`} onClick={() => navigate('/contacts')} />}
       </div>
 
-      {d.finance && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Stat label={t('Capital')} value={money(d.finance.capital, { compact: true })} icon={CircleDollarSign} onClick={() => navigate('/finance')} />
-          <Stat label={t('Income this month')} value={money(d.finance.month_income, { compact: true })} tone="green" />
-          <Stat label={t('Expenses this month')} value={money(d.finance.month_expense, { compact: true })} tone="red" />
-          <Stat label={t('Runway')} value={d.finance.runway_months ? `${number(Number(d.finance.runway_months).toFixed(1))} ${t('months')}` : Number(d.finance.capital) > 0 ? '∞' : '—'}
-            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : `${t('Receivable')}: ${money(d.finance.receivable, { compact: true })}${Number(d.finance.receivable_overdue) > 0 ? ` · ${money(d.finance.receivable_overdue, { compact: true })} ${t('overdue')}` : ''}`} />
+      </div>
+      <div className={d.finance ? 'order-3 empty:hidden' : 'order-4 empty:hidden'}>
+      {d.sales && (
+        <div className="grid gap-6 lg:grid-cols-2">
+          <Card>
+            <CardHeader title={t('Open pipeline by stage')} action={<Link to="/deals" className="text-xs font-semibold text-brand">{t('Open board')}</Link>} />
+            <div className="p-5">
+              {d.sales.stages.length === 0 ? <Empty /> : (
+                <HBar rows={d.sales.stages.map((s) => ({ label: `${t(labelOf(DEAL_STAGES, s.stage))} (${s.count})`, total: s.value }))} />
+              )}
+            </div>
+          </Card>
+          <Card>
+            <CardHeader title={t('Leads by source (90 days)')} action={<Badge tone="violet"><Inbox size={12} /> {d.sales.new_leads_this_month} {t('this month')}</Badge>} />
+            <div className="p-5">
+              {d.sales.leads_by_source.length === 0 ? <Empty /> : (
+                <HBar color="#F59E0B" format={(v) => v} rows={d.sales.leads_by_source.map((s) => ({
+                  label: `${t(labelOf(LEAD_SOURCES, s.source))} · ${s.converted} ${t('converted')}`, total: s.leads,
+                }))} />
+              )}
+            </div>
+          </Card>
         </div>
       )}
 
+      </div>
+      <div className={d.finance ? 'order-4 empty:hidden' : 'order-5 empty:hidden'}>
+      {d.team_tasks && (
+        <Card>
+          <CardHeader title={t('Team execution')} />
+          <div className="grid grid-cols-3 divide-x divide-ink-100 dark:divide-ink-800 rtl:divide-x-reverse">
+            {[['Open tasks', d.team_tasks.open, ClipboardList], ['Overdue', d.team_tasks.overdue, AlertTriangle], ['Blocked', d.team_tasks.blocked, Activity]].map(([l, v, I]) => (
+              <Link key={l} to={`/tasks${l === 'Blocked' ? '?status=BLOCKED' : l === 'Overdue' ? '?overdue=1' : ''}`} className="p-5 text-center hover:bg-ink-50 dark:hover:bg-ink-800/50">
+                <I size={18} className="mx-auto text-brand" />
+                <p className="mt-2 font-display text-2xl font-bold">{v}</p>
+                <p className="text-xs text-ink-500">{t(l)}</p>
+              </Link>
+            ))}
+          </div>
+        </Card>
+      )}
+      </div>
+      <div className={d.finance ? 'order-5 empty:hidden' : 'order-2 empty:hidden'}>
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2">
           <CardHeader title={t('My tasks')} action={<Link to="/tasks" className="text-xs font-semibold text-brand">{t('View all')}</Link>} />
@@ -85,43 +136,8 @@ export default function Dashboard() {
         </Card>
       </div>
 
-      {d.sales && (
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Card>
-            <CardHeader title={t('Open pipeline by stage')} action={<Link to="/deals" className="text-xs font-semibold text-brand">{t('Open board')}</Link>} />
-            <div className="p-5">
-              {d.sales.stages.length === 0 ? <Empty /> : (
-                <HBar rows={d.sales.stages.map((s) => ({ label: `${t(labelOf(DEAL_STAGES, s.stage))} (${s.count})`, total: s.value }))} />
-              )}
-            </div>
-          </Card>
-          <Card>
-            <CardHeader title={t('Leads by source (90 days)')} action={<Badge tone="violet"><Inbox size={12} /> {d.sales.new_leads_this_month} {t('this month')}</Badge>} />
-            <div className="p-5">
-              {d.sales.leads_by_source.length === 0 ? <Empty /> : (
-                <HBar color="#F59E0B" format={(v) => v} rows={d.sales.leads_by_source.map((s) => ({
-                  label: `${t(labelOf(LEAD_SOURCES, s.source))} · ${s.converted} ${t('converted')}`, total: s.leads,
-                }))} />
-              )}
-            </div>
-          </Card>
-        </div>
-      )}
-
-      {d.team_tasks && (
-        <Card>
-          <CardHeader title={t('Team execution')} />
-          <div className="grid grid-cols-3 divide-x divide-ink-100 dark:divide-ink-800 rtl:divide-x-reverse">
-            {[['Open tasks', d.team_tasks.open, ClipboardList], ['Overdue', d.team_tasks.overdue, AlertTriangle], ['Blocked', d.team_tasks.blocked, Activity]].map(([l, v, I]) => (
-              <Link key={l} to={`/tasks${l === 'Blocked' ? '?status=BLOCKED' : l === 'Overdue' ? '?overdue=1' : ''}`} className="p-5 text-center hover:bg-ink-50 dark:hover:bg-ink-800/50">
-                <I size={18} className="mx-auto text-brand" />
-                <p className="mt-2 font-display text-2xl font-bold">{v}</p>
-                <p className="text-xs text-ink-500">{t(l)}</p>
-              </Link>
-            ))}
-          </div>
-        </Card>
-      )}
+      </div>
+      </div>
     </div>
   );
 }
