@@ -5,6 +5,7 @@ import App from './App.jsx';
 import { ToastProvider } from './components/ui';
 import { AuthProvider } from './lib/auth';
 import { I18nProvider } from './lib/i18n';
+import './fonts.css';
 import './index.css';
 
 const queryClient = new QueryClient({

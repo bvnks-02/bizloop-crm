@@ -8,6 +8,19 @@
   :focus-visible { @apply outline-none ring-2 ring-brand/50; }
   input[type='number']::-webkit-inner-spin-button { opacity: .4; }
 }
+/* Dark-mode contrast (audit 2.1): secondary text and status colours were under 4.5:1 on the dark surface.
+   Remapped here so every page gets it without touching each class. */
+@layer utilities {
+  .dark .text-ink-400 { color: #A6A6B8; }
+  .dark .text-ink-500 { color: #A0A0B2; }
+  .dark .text-ink-600 { color: #BDBDCB; }
+  .dark .text-red-600, .dark .text-red-700 { color: #F87171; }
+  .dark .text-green-600, .dark .text-green-700, .dark .text-emerald-600, .dark .text-emerald-700 { color: #4ADE80; }
+  .dark .text-amber-700 { color: #FBBF24; }
+}
+@layer base {
+  td, dd, th { font-variant-numeric: tabular-nums; }
+}
 @layer utilities {
   .tabular-nums { font-variant-numeric: tabular-nums; }
 }
