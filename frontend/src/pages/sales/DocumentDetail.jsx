@@ -59,7 +59,26 @@ export default function DocumentDetail({ kind }) {
 
       <div className="grid gap-6 lg:grid-cols-3">
         <Card className="lg:col-span-2 overflow-hidden">
-          <table className="w-full text-sm">
+          {/* Phones: stacked lines and totals, so nothing hides behind a sideways scroll (UI baseline). */}
+          <div className="sm:hidden">
+            <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+              {doc.lines.map((l, i) => (
+                <li key={i} className="px-4 py-3 text-sm"><p className="font-medium">{l.description}</p>
+                  <p className="mt-1 flex justify-between gap-3 tabular-nums text-ink-500"><span>{Number(l.quantity)} × {money(l.unit_price)}</span><span className="font-medium text-ink-900 dark:text-white">{money(l.amount)}</span></p></li>
+              ))}
+            </ul>
+            <dl className="space-y-1 border-t border-ink-100 px-4 py-3 text-sm tabular-nums dark:border-ink-800">
+              {[[t('Subtotal'), money(doc.subtotal)],
+                Number(doc.discount) > 0 && [t('Discount'), `−${money(doc.discount)}`],
+                Number(doc.tax_rate) > 0 && [`${t('Tax')} ${Number(doc.tax_rate)}%`, money(doc.tax_amount)],
+                [t('Total'), money(doc.total), 'font-bold'],
+                !isQuote && Number(doc.amount_credited) > 0 && [t('Credited'), `−${money(doc.amount_credited)}`],
+                !isQuote && [t('Balance due'), money(doc.balance_due), 'font-bold text-brand']].filter(Boolean).map(([k, v, c]) => (
+                <div key={k} className="flex justify-between gap-3"><dt className="text-ink-500">{k}</dt><dd className={c}>{v}</dd></div>
+              ))}
+            </dl>
+          </div>
+          <table className="hidden w-full text-sm sm:table">
             <thead className="bg-ink-50 dark:bg-ink-800/50 text-[11px] uppercase tracking-wide text-ink-500">
               <tr><th className="px-4 py-2.5 text-start">{t('Description')}</th><th className="px-4 py-2.5 text-end">{t('Qty')}</th>
                 <th className="px-4 py-2.5 text-end">{t('Unit price')}</th><th className="px-4 py-2.5 text-end">{t('Amount')}</th></tr>
