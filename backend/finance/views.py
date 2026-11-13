@@ -84,6 +84,8 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
             return Response({'detail': 'Void the client payment instead.'}, status=400)
         if tx.commission_id:
             return Response({'detail': 'Commission payouts cannot be voided here.'}, status=400)
+        if tx.refund_id:
+            return Response({'detail': 'Client refunds cannot be voided here.'}, status=400)
         services.void_transaction(tx, reason)
         record(request.user, AuditLog.Action.VOID, tx, {'reason': reason})
         return Response(self.get_serializer(tx).data)

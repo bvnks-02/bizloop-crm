@@ -16,7 +16,7 @@ from django.db.models import Count, DecimalField, F, Q, Sum
 from django.db.models.functions import Coalesce
 
 from finance.models import Commission, Transaction
-from sales.models import Invoice, Payment, Quote
+from sales.models import Invoice, Payment, Quote, Refund
 
 ZERO = Decimal('0.00')
 CENT = Decimal('0.01')
@@ -44,12 +44,15 @@ class Command(BaseCommand):
                     .order_by('id'))
         live_paid = dict(Payment.objects.filter(voided=False).values('invoice')
                          .annotate(s=Sum('amount')).values_list('invoice', 's'))
+        refunded = dict(Refund.objects.filter(voided=False).values('invoice')
+                        .annotate(s=Sum('amount')).values_list('invoice', 's'))
         for inv in invoices:
             ref = {'invoice': inv.number, 'id': inv.pk, 'status': inv.status, 'client': inv.account.name}
             subtotal, total = expected_totals(inv, inv.lines_sum)
             if (subtotal, total) != (inv.subtotal, inv.total):
                 add('invoice_total_differs_from_lines', **ref, stored_total=inv.total, lines_total=total)
-            paid = live_paid.get(inv.pk, ZERO)
+            paid = live_paid.get(inv.pk, ZERO) - refunded.get(inv.pk, ZERO)
+            net = max(inv.total - inv.amount_credited, ZERO)
             if paid != inv.amount_paid:
                 add('amount_paid_differs_from_payments', **ref, stored=inv.amount_paid, payments=paid)
             if paid > inv.total:
@@ -58,10 +61,10 @@ class Command(BaseCommand):
                 add('void_with_live_payments', **ref, paid=paid)
             if inv.status == Invoice.Status.DRAFT and paid > ZERO:
                 add('draft_with_payments', **ref, paid=paid)
-            if inv.status == Invoice.Status.PAID and paid < inv.total:
-                add('marked_paid_but_not_fully_paid', **ref, total=inv.total, paid=paid)
-            if inv.status in (Invoice.Status.ISSUED, Invoice.Status.PARTIAL) and inv.total > 0 and paid >= inv.total:
-                add('fully_paid_but_not_marked_paid', **ref, total=inv.total, paid=paid)
+            if inv.status == Invoice.Status.PAID and paid < net:
+                add('marked_paid_but_not_fully_paid', **ref, net_total=net, paid=paid)
+            if inv.status in Invoice.OPEN and net > 0 and paid >= net:
+                add('fully_paid_but_not_marked_paid', **ref, net_total=net, paid=paid)
 
         for q in (Quote.objects.annotate(n=Count('invoices', filter=~Q(invoices__status=Invoice.Status.VOID)))
                   .filter(n__gt=1).order_by('id')):
@@ -110,7 +113,8 @@ class Command(BaseCommand):
                     add(check, year=year, missing=[f'{prefix_of[year]}-{year}-{n:04d}' for n in missing])
 
         unpaid_total = (Invoice.objects.filter(status__in=[Invoice.Status.ISSUED, Invoice.Status.PARTIAL])
-                        .aggregate(s=Coalesce(Sum(F('total') - F('amount_paid')), ZERO, output_field=money))['s'])
+                        .aggregate(s=Coalesce(Sum(F('total') - F('amount_credited') - F('amount_paid')), ZERO,
+                                              output_field=money))['s'])
         summary = {'invoices': Invoice.objects.count(), 'payments': Payment.objects.count(),
                    'commissions': Commission.objects.count(), 'open_balance': unpaid_total,
                    'findings': sum(len(v) for v in findings.values())}

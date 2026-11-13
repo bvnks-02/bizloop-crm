@@ -18,11 +18,13 @@ from crmapp.models import Account, Contact
 from notifications.models import Notification
 from notifications.service import notify
 
-from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, Service
+from .models import (Campaign, CreditNote, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, Refund,
+                     Service)
 from .pdf import render_document
-from .services import buyer_block, record_payment, seller_block
-from .serializers import (CampaignSerializer, DealSerializer, InvoiceSerializer, LeadConvertSerializer,
-                          LeadSerializer, PaymentSerializer, QuoteSerializer, ServiceSerializer)
+from .services import buyer_block, issue_credit_note, record_payment, record_refund, seller_block
+from .serializers import (CampaignSerializer, CreditNoteSerializer, DealSerializer, InvoiceSerializer,
+                          LeadConvertSerializer, LeadSerializer, PaymentSerializer, QuoteSerializer, RefundSerializer,
+                          ServiceSerializer)
 
 
 class CampaignViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -263,11 +265,13 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
     filterset_fields = {'status': ['exact', 'in'], 'account': ['exact'], 'deal': ['exact'], 'project': ['exact'],
                         'issue_date': ['gte', 'lte'], 'due_date': ['lte']}
     csv_fields = ['id', 'number', 'account', 'status', 'issue_date', 'due_date', 'subtotal', 'discount', 'tax_rate',
-                  'total', 'amount_paid']
+                  'total', 'amount_credited', 'amount_paid']
 
     def get_queryset(self):
         return Invoice.objects.select_related('account', 'contact', 'project').prefetch_related(
-            'lines', Prefetch('payments', queryset=Payment.objects.select_related('money_account', 'invoice')))
+            'lines', 'credit_notes',
+            Prefetch('payments', queryset=Payment.objects.select_related('money_account', 'invoice')),
+            Prefetch('refunds', queryset=Refund.objects.select_related('money_account', 'invoice')))
 
     def get_create_kwargs(self):
         return {'created_by': self.request.user}
@@ -313,6 +317,9 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
                 return Response({'detail': 'Already void.'}, status=400)
             if inv.payments.filter(voided=False).exists():
                 return Response({'detail': 'Void its payments first.'}, status=400)
+            if inv.credit_notes.filter(status=CreditNote.Status.ISSUED).exists():
+                return Response({'detail': 'This invoice has credit notes; credit the rest instead of voiding.'},
+                                status=400)
             before = inv.status
             inv.status = Invoice.Status.VOID
             inv.save(update_fields=['status'])
@@ -342,6 +349,12 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
             payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
             if payment.voided:
                 return Response({'detail': 'Already void.'}, status=400)
+            inv = Invoice.objects.select_for_update(of=('self',)).get(pk=payment.invoice_id)
+            other = inv.payments.filter(voided=False).exclude(pk=payment.pk).aggregate(s=Sum('amount'))['s'] or 0
+            refunded = inv.refunds.filter(voided=False).aggregate(s=Sum('amount'))['s'] or 0
+            if other < refunded:
+                return Response({'detail': 'Part of this payment was refunded to the client; it cannot be voided.'},
+                                status=400)
             payment.voided = True
             payment.void_reason = reason
             payment.save(update_fields=['voided', 'void_reason'])
@@ -351,3 +364,41 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
             payment.invoice.refresh_payment_status()
             record(request.user, AuditLog.Action.VOID, payment, {'reason': reason})
         return Response(self.get_serializer(payment).data)
+
+
+class CreditNoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
+    permission_classes = [FinancePermission]
+    serializer_class = CreditNoteSerializer
+    pdf_kind = 'Credit note'
+    search_fields = ['number', 'account__name', 'reason']
+    filterset_fields = ['status', 'invoice', 'account']
+
+    def get_queryset(self):
+        return CreditNote.objects.select_related('account', 'contact', 'invoice').prefetch_related('lines')
+
+    def get_create_kwargs(self):
+        return {'created_by': self.request.user}
+
+    def perform_destroy(self, instance):
+        if instance.status != CreditNote.Status.DRAFT:
+            raise serializers.ValidationError('An issued credit note is kept for the records.')
+        super().perform_destroy(instance)
+
+    @action(detail=True, methods=['post'])
+    def issue(self, request, pk=None):
+        issue_credit_note(self.get_object(), request.user)
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+
+class RefundViewSet(viewsets.ModelViewSet):
+    """Refunds are created and read; to undo one, record a payment (money moved twice is visible)."""
+    permission_classes = [FinancePermission]
+    serializer_class = RefundSerializer
+    filterset_fields = ['invoice', 'credit_note', 'money_account']
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_queryset(self):
+        return Refund.objects.select_related('invoice', 'money_account')
+
+    def perform_create(self, serializer):
+        record_refund(serializer, self.request.user)

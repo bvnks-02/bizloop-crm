@@ -240,7 +240,10 @@ class Invoice(DocumentBase):
         ISSUED = 'ISSUED', 'Issued'
         PARTIAL = 'PARTIAL', 'Partially paid'
         PAID = 'PAID', 'Paid'
+        CREDITED = 'CREDITED', 'Credited'
         VOID = 'VOID', 'Void'
+
+    OPEN = ['ISSUED', 'PARTIAL']  # statuses that still expect money
 
     SERIES = 'invoice'
     PREFIX_SETTING = 'invoice_prefix'
@@ -249,7 +252,10 @@ class Invoice(DocumentBase):
     project = models.ForeignKey('delivery.Project', null=True, blank=True, on_delete=models.SET_NULL,
                                 related_name='invoices')
     due_date = models.DateField(null=True, blank=True)
+    # Cash kept from the client: live payments minus refunds.
     amount_paid = models.DecimalField(**MONEY, default=ZERO, editable=False)
+    # Total of issued credit notes (audit B4-06); the client owes total - amount_credited.
+    amount_credited = models.DecimalField(**MONEY, default=ZERO, editable=False)
     # Seller and buyer identity frozen at issue, so a reprint matches what the client received.
     seller = models.JSONField(default=dict, blank=True, editable=False)
     buyer = models.JSONField(default=dict, blank=True, editable=False)
@@ -261,22 +267,37 @@ class Invoice(DocumentBase):
         return self.status != self.Status.DRAFT
 
     @property
+    def net_total(self):
+        return max(self.total - self.amount_credited, ZERO)
+
+    @property
     def balance_due(self):
-        return max(self.total - self.amount_paid, ZERO)
+        return max(self.net_total - self.amount_paid, ZERO)
+
+    @property
+    def refundable(self):
+        """Money received beyond what is still owed after credit notes."""
+        return max(self.amount_paid - self.net_total, ZERO)
 
     def refresh_payment_status(self):
         paid = self.payments.filter(voided=False).aggregate(s=Sum('amount'))['s'] or ZERO
-        self.amount_paid = paid
-        if self.status != self.Status.VOID and self.status != self.Status.DRAFT:
-            if paid <= ZERO:
+        refunded = self.refunds.filter(voided=False).aggregate(s=Sum('amount'))['s'] or ZERO
+        credited = (self.credit_notes.filter(status=CreditNote.Status.ISSUED).aggregate(s=Sum('total'))['s']
+                    or ZERO)
+        self.amount_paid = paid - refunded
+        self.amount_credited = credited
+        net = self.net_total
+        if self.status not in (self.Status.VOID, self.Status.DRAFT):
+            if net <= ZERO and self.amount_paid <= ZERO:
+                self.status = self.Status.CREDITED
+            elif self.amount_paid <= ZERO:
                 self.status = self.Status.ISSUED
-            elif paid < self.total:
+            elif self.amount_paid < net:
                 self.status = self.Status.PARTIAL
             else:
                 self.status = self.Status.PAID
-        elif self.status == self.Status.DRAFT and paid > ZERO:
-            self.status = self.Status.PAID if paid >= self.total else self.Status.PARTIAL
-        type(self).objects.filter(pk=self.pk).update(amount_paid=self.amount_paid, status=self.status)
+        type(self).objects.filter(pk=self.pk).update(amount_paid=self.amount_paid, amount_credited=credited,
+                                                     status=self.status)
 
 
 class InvoiceLine(LineBase):
@@ -321,3 +342,47 @@ class DocumentCounter(models.Model):
 
     def __str__(self):
         return f'{self.series} {self.year}: {self.last}'
+
+
+class CreditNote(DocumentBase):
+    """Corrects an issued invoice without editing it (audit B4-06). Own number series, set at issue."""
+    class Status(models.TextChoices):
+        DRAFT = 'DRAFT', 'Draft'
+        ISSUED = 'ISSUED', 'Issued'
+
+    SERIES = 'credit_note'
+    PREFIX_SETTING = 'credit_note_prefix'
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name='credit_notes')
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.DRAFT, db_index=True)
+    reason = models.CharField(max_length=255)
+
+    class Meta(DocumentBase.Meta):
+        pass
+
+    def needs_number(self):
+        return self.status != self.Status.DRAFT
+
+
+class CreditNoteLine(LineBase):
+    credit_note = models.ForeignKey(CreditNote, on_delete=models.CASCADE, related_name='lines')
+
+
+class Refund(models.Model):
+    """Money paid back to a client after a credit note; recorded as an outgoing transaction."""
+    invoice = models.ForeignKey(Invoice, on_delete=models.PROTECT, related_name='refunds')
+    credit_note = models.ForeignKey(CreditNote, null=True, blank=True, on_delete=models.PROTECT,
+                                    related_name='refunds')
+    amount = models.DecimalField(**MONEY, validators=[MinValueValidator(Decimal('0.01'))])
+    date = models.DateField(default=timezone.localdate)
+    method = models.CharField(max_length=15, choices=Payment.Method.choices, default=Payment.Method.BANK_TRANSFER)
+    money_account = models.ForeignKey('finance.MoneyAccount', on_delete=models.PROTECT, related_name='refunds')
+    reference = models.CharField(max_length=120, blank=True)
+    voided = models.BooleanField(default=False)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-date', '-id']
+
+    def __str__(self):
+        return f'Refund {self.amount} DA → {self.invoice}'

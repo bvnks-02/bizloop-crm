@@ -81,6 +81,8 @@ class Transaction(models.Model):
                                    related_name='transaction')
     commission = models.OneToOneField('Commission', null=True, blank=True, on_delete=models.PROTECT,
                                       related_name='transaction')
+    refund = models.OneToOneField('sales.Refund', null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name='transaction')
     recurring = models.ForeignKey('RecurringExpense', null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name='transactions')
     transfer_pair = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='+')

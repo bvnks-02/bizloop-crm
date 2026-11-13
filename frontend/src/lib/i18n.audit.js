@@ -29,6 +29,15 @@ export const FR_AUDIT = {
   Save: 'Enregistrer', Saved: 'Enregistré',
   'Billing address': 'Adresse de facturation', 'If different from the name': 'Si différente du nom',
   'Leave empty to use the address': "Laisser vide pour utiliser l'adresse",
+  // 1.4 credit notes
+  Credited: 'Avoir total', Corrections: 'Corrections', 'Credit note': 'Avoir', 'New credit note': 'Nouvel avoir',
+  Refund: 'Remboursement', 'Save draft': 'Enregistrer le brouillon', Issue: 'Émettre',
+  'Issue credit note': "Émettre l'avoir", 'Credit note issued': 'Avoir émis', 'Paid from': 'Payé depuis',
+  'Received beyond what is owed': 'Reçu au-delà du montant dû',
+  'Pick what is credited. The credit note is saved as a draft; issuing it lowers what the client owes.':
+    "Choisissez ce qui est crédité. L'avoir est enregistré en brouillon ; son émission réduit le montant dû par le client.",
+  'The credit note gets its number and can no longer be changed. The client will owe less on this invoice.':
+    "L'avoir reçoit son numéro et ne peut plus être modifié. Le client devra moins sur cette facture.",
 };
 
 export const AR_AUDIT = {
@@ -61,6 +70,16 @@ export const AR_AUDIT = {
   Save: 'حفظ', Saved: 'تم الحفظ',
   'Billing address': 'عنوان الفوترة', 'If different from the name': 'إذا كان مختلفًا عن الاسم',
   'Leave empty to use the address': 'اتركه فارغًا لاستخدام العنوان',
+  // 1.4 credit notes
+  Credited: 'مُسوّاة بإشعار دائن', Corrections: 'التصحيحات', 'Credit note': 'إشعار دائن', 'New credit note': 'إشعار دائن جديد',
+  Refund: 'استرداد', 'Save draft': 'حفظ كمسودة', Issue: 'إصدار',
+  'Issue credit note': 'إصدار الإشعار الدائن', 'Credit note issued': 'تم إصدار الإشعار الدائن', 'Paid from': 'دُفع من',
+  'Received beyond what is owed': 'المبلغ المستلم زيادة عن المستحق',
+  'Pick what is credited. The credit note is saved as a draft; issuing it lowers what the client owes.':
+    'اختر ما سيتم تخفيضه. يُحفظ الإشعار الدائن كمسودة، وإصداره يُنقص المبلغ المستحق على العميل.',
+  'The credit note gets its number and can no longer be changed. The client will owe less on this invoice.':
+    'يحصل الإشعار الدائن على رقمه ولا يمكن تعديله بعد ذلك. سيُنقص المبلغ المستحق على هذه الفاتورة.',
 };
+
 
 

@@ -58,6 +58,8 @@ class TransactionSerializer(serializers.ModelSerializer):
             return 'payment'
         if obj.commission_id:
             return 'commission'
+        if obj.refund_id:
+            return 'refund'
         if obj.recurring_id:
             return 'recurring'
         if obj.transfer_pair_id:
@@ -78,7 +80,8 @@ class TransactionSerializer(serializers.ModelSerializer):
         if self.instance is not None:
             if self.instance.voided:
                 raise serializers.ValidationError('A void transaction cannot be edited.')
-            if self.instance.payment_id or self.instance.commission_id or self.instance.transfer_pair_id:
+            if (self.instance.payment_id or self.instance.commission_id or self.instance.refund_id
+                    or self.instance.transfer_pair_id):
                 # Project, branch, campaign and category drive project revenue and commission bases (B5-06).
                 locked = {f for f in ('amount', 'kind', 'money_account', 'date', 'project', 'branch', 'campaign',
                                       'category') if f in attrs and getattr(self.instance, f) != attrs[f]}

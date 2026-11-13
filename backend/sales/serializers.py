@@ -5,7 +5,8 @@ from rest_framework import serializers
 
 from core.serializers import UserMiniSerializer
 
-from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, QuoteLine, Service
+from .models import (Campaign, CreditNote, CreditNoteLine, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, QuoteLine,
+                     Refund, Service)
 from .services import changed_fields
 
 
@@ -107,6 +108,7 @@ class DocumentSerializer(serializers.ModelSerializer):
     account_name = serializers.CharField(source='account.name', read_only=True)
     contact_name = serializers.SerializerMethodField()
     line_model = None
+    line_fk = None  # name of the line's foreign key when it is not the model name
 
     def get_contact_name(self, obj):
         return str(obj.contact) if obj.contact_id else None
@@ -117,7 +119,7 @@ class DocumentSerializer(serializers.ModelSerializer):
         return lines
 
     def _save_lines(self, doc, lines):
-        fk = self.Meta.model._meta.model_name
+        fk = self.line_fk or self.Meta.model._meta.model_name
         doc.lines.all().delete()
         self.line_model.objects.bulk_create([
             self.line_model(**{fk: doc}, position=i, service=l.get('service'), description=l['description'],
@@ -213,27 +215,48 @@ class PaymentSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Cannot record a payment on a void invoice.')
         if invoice.status == Invoice.Status.DRAFT:
             raise serializers.ValidationError('Issue the invoice before recording a payment.')
-        if invoice.status == Invoice.Status.PAID:
-            raise serializers.ValidationError('This invoice is already paid.')
+        if invoice.status not in Invoice.OPEN:
+            raise serializers.ValidationError('This invoice has nothing left to pay.')
         if attrs['amount'] > invoice.balance_due:
             raise serializers.ValidationError({'amount': f'More than the balance due ({invoice.balance_due} DA).'})
         return attrs
 
 
+class RefundSerializer(serializers.ModelSerializer):
+    invoice_number = serializers.CharField(source='invoice.number', read_only=True)
+    money_account_name = serializers.CharField(source='money_account.name', read_only=True)
+
+    class Meta:
+        model = Refund
+        fields = ['id', 'invoice', 'invoice_number', 'credit_note', 'amount', 'date', 'method', 'money_account',
+                  'money_account_name', 'reference', 'voided', 'created_at']
+        read_only_fields = ['voided', 'created_at']
+
+
+class CreditNoteMiniSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CreditNote
+        fields = ['id', 'number', 'status', 'issue_date', 'reason', 'total']
+
+
 class InvoiceSerializer(DocumentSerializer):
     line_model = InvoiceLine
     payments = PaymentSerializer(many=True, read_only=True)
+    refunds = RefundSerializer(many=True, read_only=True)
+    credit_notes = CreditNoteMiniSerializer(many=True, read_only=True)
     balance_due = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    net_total = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    refundable = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     project_name = serializers.CharField(source='project.name', read_only=True, default=None)
 
     class Meta:
         model = Invoice
         fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'quote',
                   'project', 'project_name', 'status', 'issue_date', 'due_date', 'discount', 'tax_rate', 'notes',
-                  'subtotal', 'total', 'amount_paid', 'balance_due', 'lines', 'payments', 'seller', 'buyer',
-                  'created_at']
+                  'subtotal', 'total', 'amount_paid', 'amount_credited', 'net_total', 'balance_due', 'refundable',
+                  'lines', 'payments', 'refunds', 'credit_notes', 'seller', 'buyer', 'created_at']
         # Status only moves through the issue/void actions and payments (audit B4-01).
-        read_only_fields = ['number', 'status', 'subtotal', 'total', 'amount_paid', 'created_at']
+        read_only_fields = ['number', 'status', 'subtotal', 'total', 'amount_paid', 'amount_credited', 'created_at']
 
     EDITABLE_AFTER_ISSUE = {'notes', 'due_date'}
 
@@ -245,3 +268,39 @@ class InvoiceSerializer(DocumentSerializer):
                     {f: 'Cannot change an issued invoice; correct it with a credit note or void it.'
                      for f in locked})
         return attrs
+
+
+class CreditNoteSerializer(DocumentSerializer):
+    """Draft credit notes are editable; issuing goes through the `issue` action (audit B4-06)."""
+    line_model = CreditNoteLine
+    line_fk = 'credit_note'
+    invoice_number = serializers.CharField(source='invoice.number', read_only=True)
+
+    class Meta:
+        model = CreditNote
+        fields = ['id', 'number', 'invoice', 'invoice_number', 'account', 'account_name', 'contact', 'contact_name',
+                  'status', 'issue_date', 'reason', 'tax_rate', 'notes', 'subtotal', 'total', 'lines', 'created_at']
+        read_only_fields = ['number', 'account', 'contact', 'status', 'issue_date', 'tax_rate', 'subtotal', 'total',
+                            'created_at']
+
+    def validate_invoice(self, invoice):
+        if self.instance is not None and invoice.pk != self.instance.invoice_id:
+            raise serializers.ValidationError('A credit note stays on its invoice.')
+        if invoice.status not in (Invoice.Status.ISSUED, Invoice.Status.PARTIAL, Invoice.Status.PAID):
+            raise serializers.ValidationError('Only an issued, not void, invoice can be credited.')
+        return invoice
+
+    def validate_reason(self, value):
+        if not value.strip():
+            raise serializers.ValidationError('Say why the invoice is corrected.')
+        return value
+
+    def validate(self, attrs):
+        if self.instance is not None and self.instance.status != CreditNote.Status.DRAFT:
+            raise serializers.ValidationError('An issued credit note cannot be changed.')
+        return attrs
+
+    def apply_defaults(self, validated, company):
+        inv = validated['invoice']
+        # Same buyer and tax as the invoice it corrects.
+        validated.update(account=inv.account, contact=inv.contact, deal=inv.deal, tax_rate=inv.tax_rate)

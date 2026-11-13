@@ -183,8 +183,8 @@ def summary():
     burn = monthly_burn()
     runway = q2(max(capital, ZERO) / burn) if burn > ZERO else None
     from sales.models import Invoice
-    receivable = q2(Invoice.objects.filter(status__in=['ISSUED', 'PARTIAL']).aggregate(
-        s=Coalesce(Sum(F('total') - F('amount_paid')), ZERO, output_field=MONEY_FIELD))['s'])
+    receivable = q2(Invoice.objects.filter(status__in=Invoice.OPEN).aggregate(
+        s=Coalesce(Sum(F('total') - F('amount_credited') - F('amount_paid')), ZERO, output_field=MONEY_FIELD))['s'])
     pending_commissions = q2(Commission.objects.filter(status__in=['PENDING', 'APPROVED']).aggregate(
         s=Coalesce(Sum('amount'), ZERO, output_field=MONEY_FIELD))['s'])
     return {

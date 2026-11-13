@@ -34,6 +34,8 @@ router.register('deals', sales_views.DealViewSet, basename='deals')
 router.register('quotes', sales_views.QuoteViewSet, basename='quotes')
 router.register('invoices', sales_views.InvoiceViewSet, basename='invoices')
 router.register('payments', sales_views.PaymentViewSet, basename='payments')
+router.register('credit-notes', sales_views.CreditNoteViewSet, basename='credit-notes')
+router.register('refunds', sales_views.RefundViewSet, basename='refunds')
 # Delivery
 router.register('projects', delivery_views.ProjectViewSet, basename='projects')
 router.register('checklist-items', delivery_views.ChecklistItemViewSet, basename='checklist-items')

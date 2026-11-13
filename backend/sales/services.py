@@ -62,3 +62,54 @@ def buyer_block(account):
             ', '.join(v for v in (account.address, account.city) if v),
             'nif': account.nif, 'nis': account.nis, 'rc': account.rc, 'ai': account.ai,
             'email': account.email or '', 'phone': account.phone or ''}
+
+
+@transaction.atomic
+def issue_credit_note(credit_note, user):
+    """Number and issue a draft credit note; lowers what the client owes on the invoice (audit B4-06)."""
+    from django.utils import timezone
+
+    from .models import CreditNote
+    note = CreditNote.objects.select_for_update(of=('self',)).get(pk=credit_note.pk)
+    invoice = Invoice.objects.select_for_update(of=('self',)).get(pk=note.invoice_id)
+    if note.status != CreditNote.Status.DRAFT:
+        raise ValidationError('Only a draft credit note can be issued.')
+    if invoice.status not in (Invoice.Status.ISSUED, Invoice.Status.PARTIAL, Invoice.Status.PAID):
+        raise ValidationError('The invoice must be issued and not void.')
+    note.recalculate()
+    if note.total <= 0:
+        raise ValidationError('A credit note needs at least one line and a total above zero.')
+    if note.total > invoice.net_total:
+        raise ValidationError({'total': f'More than what is left on the invoice ({invoice.net_total} DA).'})
+    before = snapshot(note)
+    note.status = CreditNote.Status.ISSUED
+    note.issue_date = timezone.localdate()
+    note.save(update_fields=['status', 'issue_date', 'number'])
+    invoice.refresh_payment_status()
+    from core.audit import diff
+    record(user, AuditLog.Action.UPDATE, note, diff(before, snapshot(note)))
+    return note
+
+
+@transaction.atomic
+def record_refund(serializer, user):
+    """Pay money back to the client; at most what was received beyond the invoice's net total."""
+    from finance.models import Category, Transaction
+    invoice = Invoice.objects.select_for_update(of=('self',)).select_related('project', 'account').get(
+        pk=serializer.validated_data['invoice'].pk)
+    amount = serializer.validated_data['amount']
+    if amount > invoice.refundable:
+        raise ValidationError({'amount': f'At most {invoice.refundable} DA can be refunded on this invoice.'})
+    note = serializer.validated_data.get('credit_note')
+    if note is not None and note.invoice_id != invoice.pk:
+        raise ValidationError({'credit_note': 'This credit note belongs to another invoice.'})
+    refund = serializer.save(created_by=user, invoice=invoice)
+    category, _ = Category.objects.get_or_create(name='Client refunds', kind=Category.Kind.EXPENSE)
+    Transaction.objects.create(kind=Transaction.Kind.EXPENSE, amount=refund.amount, date=refund.date,
+                               money_account=refund.money_account, category=category,
+                               branch=invoice.project.branch if invoice.project_id else 'GENERAL',
+                               project=invoice.project, refund=refund, created_by=user,
+                               description=f'Refund {invoice.number} · {invoice.account.name}')
+    invoice.refresh_payment_status()
+    record(user, AuditLog.Action.CREATE, refund, snapshot(refund))
+    return refund
