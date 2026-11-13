@@ -143,3 +143,8 @@ export function today() {
   const pad = (n) => String(n).padStart(2, '0');
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
+
+// "Late by 30 days": overdue wording shared by lists, detail pages and cards.
+export function lateLabel(n, t) {
+  return `${t('Late by')} ${n} ${t(n === 1 ? 'day' : 'days')}`;
+}

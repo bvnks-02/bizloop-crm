@@ -31,7 +31,7 @@ export default function Overview() {
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={t('Earned to date')} value={money(s.earned_to_date, { compact: true })} tone={Number(s.earned_to_date) < 0 ? 'red' : 'green'} sub={t('Income − expenses, all time')} />
-        <Stat label={t('Receivable')} value={money(s.receivable, { compact: true })} sub={t('Unpaid invoices')} />
+        <Stat label={t('Receivable')} value={money(s.receivable, { compact: true })} sub={Number(s.receivable_overdue) > 0 ? `${t('of which overdue')} ${money(s.receivable_overdue, { compact: true })}` : t('Unpaid invoices')} />
         <Stat label={t('Pending commissions')} value={money(s.pending_commissions, { compact: true })} />
         <Stat label={t('Capital in / out')} value={`${money(s.capital_contributed, { compact: true })}`} sub={`${t('Withdrawn')}: ${money(s.capital_withdrawn, { compact: true })}`} />
       </div>

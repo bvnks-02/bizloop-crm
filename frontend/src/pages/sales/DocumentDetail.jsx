@@ -6,7 +6,7 @@ import { Badge, Button, Card, CardHeader, ConfirmDialog, DescList, Empty, ErrorB
 import { FormModal } from '../../components/ui/Form';
 import { api, download } from '../../lib/api';
 import { INVOICE_STATUSES, PAYMENT_METHODS, QUOTE_STATUSES, labelOf } from '../../lib/choices';
-import { date, money, today } from '../../lib/format';
+import { date, lateLabel, money, today } from '../../lib/format';
 import { useItem, useOptions, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 import DocumentEditor from './DocumentEditor';
@@ -41,7 +41,7 @@ export default function DocumentDetail({ kind }) {
   return (
     <div className="space-y-6">
       <PageHeader back={<BackLink to={`/${kind}`} label={isQuote ? 'Quotes' : 'Invoices'} />}
-        title={<span className="flex items-center gap-3">{doc.number || t('Draft')}<StatusBadge value={doc.status} list={statuses} /></span>}
+        title={<span className="flex items-center gap-3">{doc.number || t('Draft')}<StatusBadge value={doc.status} list={statuses} />{doc.days_overdue > 0 && <Badge tone="red">{lateLabel(doc.days_overdue, t)}</Badge>}</span>}
         subtitle={doc.account_name}
         actions={<>
           <Button variant="secondary" icon={Download} onClick={() => download(`/${kind}/${id}/pdf/`, undefined, `${doc.number || `draft-${doc.id}`}.pdf`)}>PDF</Button>
@@ -85,7 +85,7 @@ export default function DocumentDetail({ kind }) {
             <DescList items={[
               [t('Client'), <Link key="a" to={`/accounts/${doc.account}`} className="text-brand">{doc.account_name}</Link>],
               [t('Contact'), doc.contact_name], [t('Issue date'), date(doc.issue_date)],
-              isQuote ? [t('Valid until'), date(doc.valid_until)] : [t('Due date'), date(doc.due_date)],
+              isQuote ? [t('Valid until'), date(doc.valid_until)] : [t('Due date'), doc.days_overdue > 0 ? <span key="due" className="font-medium text-red-600 dark:text-red-400">{date(doc.due_date)}</span> : date(doc.due_date)],
               doc.deal && [t('Deal'), <Link key="d" to={`/deals/${doc.deal}`} className="text-brand">{t('View deal')}</Link>],
               doc.project && [t('Project'), <Link key="p" to={`/projects/${doc.project}`} className="text-brand">{doc.project_name}</Link>],
             ]} />

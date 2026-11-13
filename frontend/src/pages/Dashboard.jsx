@@ -45,7 +45,7 @@ export default function Dashboard() {
           <Stat label={t('Income this month')} value={money(d.finance.month_income, { compact: true })} tone="green" />
           <Stat label={t('Expenses this month')} value={money(d.finance.month_expense, { compact: true })} tone="red" />
           <Stat label={t('Runway')} value={d.finance.runway_months ? `${number(Number(d.finance.runway_months).toFixed(1))} ${t('months')}` : Number(d.finance.capital) > 0 ? '∞' : '—'}
-            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : `${t('Receivable')}: ${money(d.finance.receivable, { compact: true })}`} />
+            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : `${t('Receivable')}: ${money(d.finance.receivable, { compact: true })}${Number(d.finance.receivable_overdue) > 0 ? ` · ${money(d.finance.receivable_overdue, { compact: true })} ${t('overdue')}` : ''}`} />
         </div>
       )}
 

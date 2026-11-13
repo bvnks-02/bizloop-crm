@@ -58,6 +58,8 @@ export const FR_AUDIT = {
   'Sign out everywhere': 'Se déconnecter partout',
   'Lost a phone or signed in on a shared computer? End every session, including this one.':
     'Téléphone perdu ou connexion sur un ordinateur partagé ? Mettez fin à toutes les sessions, y compris celle-ci.',
+  // UI baseline: overdue
+  Overdue: 'En retard', 'Late by': 'En retard de', day: 'jour', days: 'jours', 'of which overdue': 'dont en retard',
 };
 
 export const AR_AUDIT = {
@@ -118,4 +120,6 @@ export const AR_AUDIT = {
   'Sign out everywhere': 'تسجيل الخروج من كل الأجهزة',
   'Lost a phone or signed in on a shared computer? End every session, including this one.':
     'فقدت هاتفك أو سجلت الدخول من حاسوب مشترك؟ أنهِ كل الجلسات، بما فيها هذه.',
+  // UI baseline: overdue
+  Overdue: 'متأخرة', 'Late by': 'متأخرة بـ', day: 'يوم', days: 'يومًا', 'of which overdue': 'منها متأخرة',
 };
