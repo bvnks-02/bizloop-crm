@@ -7,7 +7,7 @@ from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .audit import AuditMixin, record
+from .audit import AuditMixin, record, snapshot
 from .models import AuditLog, Role
 from .permissions import CEOOnly, RolePermission
 from .roles import has_role, is_ceo
@@ -23,7 +23,25 @@ class LoginView(TokenObtainPairView):
     throttle_scope = 'login'
 
 
-class MeView(generics.RetrieveUpdateAPIView):
+def user_snapshot(user):
+    """User and profile in one dict so role, branch and commission-rate changes are audited (audit B2-01)."""
+    data = snapshot(user)
+    profile = getattr(user, 'profile', None)
+    if profile is not None:
+        profile.refresh_from_db()
+        data.update({f'profile.{k}': v for k, v in snapshot(profile).items() if k not in ('id', 'user')})
+    return data
+
+
+class UserAuditMixin(AuditMixin):
+    def audit_snapshot(self, instance):
+        return user_snapshot(instance)
+
+    def audit_extra(self, serializer):
+        return {'password': 'changed'} if serializer.validated_data.get('password') else {}
+
+
+class MeView(UserAuditMixin, generics.RetrieveUpdateAPIView):
     serializer_class = MeSerializer
 
     def get_object(self):
@@ -36,6 +54,7 @@ class ChangePasswordView(APIView):
         s.is_valid(raise_exception=True)
         request.user.set_password(s.validated_data['new_password'])
         request.user.save()
+        record(request.user, AuditLog.Action.UPDATE, request.user, {'password': 'changed'})
         return Response(status=status.HTTP_204_NO_CONTENT)
 
 
@@ -45,7 +64,7 @@ class PeoplePermission(RolePermission):
     delete_roles = {Role.CEO}
 
 
-class UserViewSet(AuditMixin, viewsets.ModelViewSet):
+class UserViewSet(UserAuditMixin, viewsets.ModelViewSet):
     """Team directory. Everyone reads; CEO manages; HR edits people details (not roles)."""
     permission_classes = [PeoplePermission]
     search_fields = ['username', 'first_name', 'last_name', 'email', 'profile__skills', 'profile__job_title']

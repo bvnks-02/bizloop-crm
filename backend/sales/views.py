@@ -7,7 +7,7 @@ from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from core.audit import AuditLog, AuditMixin, record, snapshot
+from core.audit import AuditLog, AuditMixin, audited_update, record, snapshot
 from core.csvio import CSVExportMixin, CSVImportMixin
 from core.permissions import CatalogPermission, FinancePermission, SalesPermission
 from core.scoping import check_branch_write, scope_sales
@@ -214,8 +214,9 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
 
     def after_save(self, instance, created, before):
         if instance.deal_id and instance.status == Quote.Status.SENT:
-            Deal.objects.filter(pk=instance.deal_id, stage__in=['NEW', 'CONTACTED', 'BRIEF']).update(
-                stage=Deal.Stage.QUOTE_SENT)
+            deal = Deal.objects.filter(pk=instance.deal_id, stage__in=['NEW', 'CONTACTED', 'BRIEF']).first()
+            if deal:
+                audited_update(self.request.user, deal, stage=Deal.Stage.QUOTE_SENT)
 
     def perform_destroy(self, instance):
         if instance.status != Quote.Status.DRAFT:
@@ -335,7 +336,8 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
             payment.void_reason = reason
             payment.save(update_fields=['voided', 'void_reason'])
             from finance.models import Transaction
-            Transaction.objects.filter(payment=payment).update(voided=True, void_reason=reason)
+            for tx in Transaction.objects.filter(payment=payment, voided=False):
+                audited_update(request.user, tx, voided=True, void_reason=reason)
             payment.invoice.refresh_payment_status()
             record(request.user, AuditLog.Action.VOID, payment, {'reason': reason})
         return Response(self.get_serializer(payment).data)
