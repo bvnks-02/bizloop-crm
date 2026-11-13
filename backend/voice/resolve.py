@@ -1,6 +1,6 @@
 """Map extracted words (names) to database ids and build a form-ready draft."""
 
-from datetime import date, datetime
+from datetime import datetime
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q

@@ -1,5 +1,4 @@
-from django.db.models import Count, DecimalField, Max, OuterRef, Q, Subquery, Sum
-from django.db.models.functions import Coalesce
+from django.db.models import Count, DecimalField, OuterRef, Q, Subquery, Sum
 from rest_framework import viewsets
 
 from core.audit import AuditMixin

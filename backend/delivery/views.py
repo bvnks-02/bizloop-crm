@@ -1,5 +1,5 @@
 from django.db.models import Count, Q
-from rest_framework import permissions, serializers, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -13,7 +13,7 @@ from core.scoping import scope_projects, scope_tasks
 from notifications.models import Notification
 from notifications.service import notify
 
-from .models import ChecklistItem, Project, Task, TaskComment
+from .models import ChecklistItem, Project, Task
 from .serializers import ChecklistItemSerializer, ProjectSerializer, TaskCommentSerializer, TaskSerializer
 
 ASSIGNEE_FIELDS = {'status', 'progress', 'blocker', 'links', 'description', 'position'}

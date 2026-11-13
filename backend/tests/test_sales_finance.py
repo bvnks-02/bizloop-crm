@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from django.utils import timezone
@@ -7,7 +7,7 @@ from core.models import AuditLog, Role
 from crmapp.models import Account
 from delivery.models import Project
 from finance import services
-from finance.models import Category, Commission, MoneyAccount, RecurringExpense, Transaction
+from finance.models import Category, MoneyAccount, RecurringExpense, Transaction
 from sales.models import Campaign, Deal, Invoice, Lead, Service
 
 from .base import BizloopTestCase

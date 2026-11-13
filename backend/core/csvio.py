@@ -5,7 +5,6 @@ import io
 
 from django.db import transaction
 from django.http import StreamingHttpResponse
-from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
