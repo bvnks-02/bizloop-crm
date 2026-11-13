@@ -171,6 +171,33 @@ class RecurringExpense(models.Model):
             self.next_date = _safe_date(year, month, self.day_of_month or d.day)
 
 
+class RecurringProposal(models.Model):
+    """A recurring expense that fell due: nothing is posted until someone confirms it was paid (audit B5-05)."""
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'To confirm'
+        CONFIRMED = 'CONFIRMED', 'Confirmed'
+        SKIPPED = 'SKIPPED', 'Skipped'
+
+    recurring = models.ForeignKey(RecurringExpense, on_delete=models.CASCADE, related_name='proposals')
+    due_date = models.DateField()
+    amount = models.DecimalField(**MONEY)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    transaction = models.OneToOneField('Transaction', null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name='recurring_proposal')
+    skipped_periods = models.PositiveSmallIntegerField(default=0, help_text='Older missed periods not proposed')
+    decided_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-due_date', '-id']
+        constraints = [models.UniqueConstraint(fields=['recurring', 'due_date'], name='uniq_recurring_period')]
+
+    def __str__(self):
+        return f'{self.recurring} · {self.due_date}'
+
+
 def _safe_date(year, month, day):
     import calendar
     return date(year, month, min(day, calendar.monthrange(year, month)[1]))

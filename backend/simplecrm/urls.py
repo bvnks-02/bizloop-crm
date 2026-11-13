@@ -45,6 +45,7 @@ router.register('finance/accounts', finance_views.MoneyAccountViewSet, basename=
 router.register('finance/categories', finance_views.CategoryViewSet, basename='categories')
 router.register('finance/transactions', finance_views.TransactionViewSet, basename='transactions')
 router.register('finance/recurring', finance_views.RecurringExpenseViewSet, basename='recurring')
+router.register('finance/recurring-proposals', finance_views.RecurringProposalViewSet, basename='recurring-proposal')
 router.register('finance/budgets', finance_views.BudgetViewSet, basename='budgets')
 router.register('finance/commissions', finance_views.CommissionViewSet, basename='commissions')
 # Notifications

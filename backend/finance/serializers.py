@@ -6,7 +6,8 @@ from rest_framework.exceptions import PermissionDenied
 from core.roles import PAYOUT_APPROVER_ROLES, has_role
 from core.serializers import UserMiniSerializer
 
-from .models import Budget, Category, Commission, CommissionPayout, MoneyAccount, RecurringExpense, Transaction
+from .models import (Budget, Category, Commission, CommissionPayout, MoneyAccount, RecurringExpense, RecurringProposal,
+                     Transaction)
 
 
 class MoneyAccountSerializer(serializers.ModelSerializer):
@@ -230,3 +231,28 @@ class MyCommissionSerializer(CommissionMoneyMixin, serializers.ModelSerializer):
 
     def get_payouts(self, obj):
         return [{'id': p.id, 'amount': str(p.amount), 'date': p.date} for p in obj.payouts.all() if not p.voided]
+
+
+class RecurringProposalSerializer(serializers.ModelSerializer):
+    name = serializers.CharField(source='recurring.name', read_only=True)
+    category_name = serializers.CharField(source='recurring.category.name', read_only=True)
+    money_account = serializers.IntegerField(source='recurring.money_account_id', read_only=True)
+    money_account_name = serializers.CharField(source='recurring.money_account.name', read_only=True)
+    decided_by_name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = RecurringProposal
+        fields = ['id', 'recurring', 'name', 'category_name', 'money_account', 'money_account_name', 'due_date',
+                  'amount', 'status', 'skipped_periods', 'transaction', 'decided_by_name', 'decided_at', 'note',
+                  'created_at']
+        read_only_fields = fields
+
+    def get_decided_by_name(self, obj):
+        u = obj.decided_by
+        return (u.get_full_name() or u.username) if u else None
+
+
+class ConfirmRecurringSerializer(serializers.Serializer):
+    amount = serializers.DecimalField(max_digits=14, decimal_places=2, min_value=Decimal('0.01'), required=False)
+    date = serializers.DateField(required=False)
+    money_account = serializers.PrimaryKeyRelatedField(queryset=MoneyAccount.objects.all(), required=False)

@@ -19,9 +19,11 @@ from core.permissions import FinancePermission, IsFinance
 from core.roles import PAYOUT_APPROVER_ROLES, has_role
 
 from . import services
-from .models import Budget, Category, Commission, MoneyAccount, RecurringExpense, Transaction, account_balances
+from .models import (Budget, Category, Commission, MoneyAccount, RecurringExpense, RecurringProposal, Transaction,
+                     account_balances)
 from .serializers import (BudgetSerializer, CategorySerializer, CommissionSerializer, MoneyAccountSerializer,
-                          RecurringExpenseSerializer, TransactionSerializer, TransferSerializer)
+                          ConfirmRecurringSerializer, RecurringExpenseSerializer, RecurringProposalSerializer,
+                          TransactionSerializer, TransferSerializer)
 
 
 class FinanceViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -152,7 +154,42 @@ class RecurringExpenseViewSet(FinanceViewSet):
 
     @action(detail=False, methods=['post'])
     def run(self, request):
-        return Response({'created': services.run_recurring()})
+        return Response({'created': len(services.run_recurring())})
+
+
+class RecurringProposalViewSet(viewsets.ReadOnlyModelViewSet):
+    """Recurring expenses that fell due, waiting for someone to confirm they were paid (audit B5-05)."""
+    permission_classes = [FinancePermission]
+    serializer_class = RecurringProposalSerializer
+    queryset = RecurringProposal.objects.select_related('recurring__category', 'recurring__money_account',
+                                                        'decided_by')
+    filterset_fields = ['status', 'recurring']
+
+    @action(detail=True, methods=['post'])
+    def confirm(self, request, pk=None):
+        s = ConfirmRecurringSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            proposal, tx = services.confirm_recurring(self.get_object(), request.user, amount=d.get('amount'),
+                                                      on_date=d.get('date'), money_account=d.get('money_account'))
+        except ValueError as e:
+            return Response({'detail': str(e)}, status=400)
+        record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
+        record(request.user, AuditLog.Action.UPDATE, proposal, {'status': ['PENDING', 'CONFIRMED']})
+        return Response(self.get_serializer(self.get_queryset().get(pk=proposal.pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def skip(self, request, pk=None):
+        note = (request.data.get('reason') or '').strip()
+        if not note:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        try:
+            proposal = services.skip_recurring(self.get_object(), request.user, note)
+        except ValueError as e:
+            return Response({'detail': str(e)}, status=400)
+        record(request.user, AuditLog.Action.UPDATE, proposal, {'status': ['PENDING', 'SKIPPED'], 'reason': note})
+        return Response(self.get_serializer(self.get_queryset().get(pk=proposal.pk)).data)
 
 
 class BudgetViewSet(FinanceViewSet):

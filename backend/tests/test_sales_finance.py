@@ -172,10 +172,12 @@ class FinanceTests(BizloopTestCase):
         rec = RecurringExpense.objects.create(name='VPS', amount=Decimal('4500'), category=self.hosting,
                                               money_account=self.bank, next_date=date(2026, 1, 31))
         created = services.run_recurring(date(2026, 3, 5))
-        self.assertEqual(created, 2)  # Jan 31, Feb 28
+        # Jan 31 and Feb 28 fell due: only the latest is proposed, nothing is posted (audit B5-05).
+        self.assertEqual([(p.due_date, p.skipped_periods) for p in created], [(date(2026, 2, 28), 1)])
+        self.assertFalse(Transaction.objects.filter(recurring=rec).exists())
         rec.refresh_from_db()
         self.assertEqual(rec.next_date, date(2026, 3, 31))
-        self.assertEqual(services.run_recurring(date(2026, 3, 5)), 0)
+        self.assertEqual(services.run_recurring(date(2026, 3, 5)), [])
 
     def test_pnl_runway_cac_budget(self):
         today = timezone.localdate()

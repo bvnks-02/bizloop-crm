@@ -45,6 +45,12 @@ export const FR_AUDIT = {
   'already paid': 'déjà versé',
   'The payout and its expense are voided and the amount becomes due again. Give a reason.':
     'Le versement et sa dépense sont annulés ; le montant redevient à verser. Indiquez un motif.',
+  // 1.8 recurring proposals
+  'To confirm': 'À confirmer', 'Confirm paid': 'Confirmer le paiement', Skip: 'Ignorer', 'Skip this period': 'Ignorer cette période',
+  'older periods not proposed': 'périodes plus anciennes non proposées',
+  'Nothing is recorded for this period. Give a reason.': 'Rien n\'est enregistré pour cette période. Indiquez un motif.',
+  'When a subscription or rent falls due it waits here until you confirm it was paid. Budgets warn you before you overspend.':
+    'Quand un abonnement ou un loyer arrive à échéance, il attend ici que vous confirmiez le paiement. Les budgets vous préviennent avant un dépassement.',
 };
 
 export const AR_AUDIT = {
@@ -92,4 +98,10 @@ export const AR_AUDIT = {
   'My earnings': 'عمولاتي', 'Last payout': 'آخر دفعة', 'earned so far': 'المكتسب حتى الآن', 'already paid': 'المدفوع سابقا',
   'The payout and its expense are voided and the amount becomes due again. Give a reason.':
     'تُلغى الدفعة والمصروف المرتبط بها ويصبح المبلغ مستحقا من جديد. اذكر السبب.',
+  // 1.8 recurring proposals
+  'To confirm': 'في انتظار التأكيد', 'Confirm paid': 'تأكيد الدفع', Skip: 'تجاوز', 'Skip this period': 'تجاوز هذه الفترة',
+  'older periods not proposed': 'فترات أقدم لم تُقترح',
+  'Nothing is recorded for this period. Give a reason.': 'لن يُسجَّل شيء لهذه الفترة. اذكر السبب.',
+  'When a subscription or rent falls due it waits here until you confirm it was paid. Budgets warn you before you overspend.':
+    'عندما يحين موعد اشتراك أو إيجار ينتظر هنا حتى تؤكد أنه دُفع. تنبهك الميزانيات قبل تجاوزها.',
 };

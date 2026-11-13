@@ -195,23 +195,62 @@ def void_transaction(tx, reason):
 # ---------------------------------------------------------------- recurring
 
 def run_recurring(today=None):
-    """Create due recurring expenses. Idempotent per (recurring, date)."""
+    """Propose the recurring expenses that fell due; nothing is posted as paid without a click (audit B5-05).
+    Only the latest missed period is proposed (an old next_date does not back-fill months at once).
+    Idempotent per (recurring, period). Returns the new proposals."""
+    from .models import RecurringProposal
     today = today or timezone.localdate()
-    created = 0
-    for rec in RecurringExpense.objects.filter(is_active=True, next_date__lte=today).select_related(
-            'category', 'money_account'):
+    created = []
+    for rec in RecurringExpense.objects.filter(is_active=True, next_date__lte=today):
         with db_transaction.atomic():
             rec = RecurringExpense.objects.select_for_update().get(pk=rec.pk)
+            periods = []
             while rec.next_date <= today:
-                if not Transaction.objects.filter(recurring=rec, date=rec.next_date).exists():
-                    Transaction.objects.create(
-                        kind=Transaction.Kind.EXPENSE, amount=rec.amount, date=rec.next_date,
-                        money_account=rec.money_account, category=rec.category, branch=rec.branch,
-                        recurring=rec, description=f'Recurring: {rec.name}')
-                    created += 1
+                periods.append(rec.next_date)
                 rec.advance()
             rec.save(update_fields=['next_date', 'day_of_month'])
+            if not periods:
+                continue
+            proposal, new = RecurringProposal.objects.get_or_create(
+                recurring=rec, due_date=periods[-1],
+                defaults={'amount': rec.amount, 'skipped_periods': len(periods) - 1})
+            if new:
+                created.append(proposal)
     return created
+
+
+@db_transaction.atomic
+def confirm_recurring(proposal, user, amount=None, on_date=None, money_account=None):
+    """Post the expense of a proposal, as the person who confirmed it was paid."""
+    from .models import RecurringProposal
+    proposal = RecurringProposal.objects.select_for_update().select_related(
+        'recurring__category', 'recurring__money_account').get(pk=proposal.pk)
+    if proposal.status != RecurringProposal.Status.PENDING:
+        raise ValueError(f'This proposal is already {proposal.get_status_display().lower()}.')
+    rec = proposal.recurring
+    amount = q2(amount if amount is not None else proposal.amount)
+    if amount <= ZERO:
+        raise ValueError('Enter an amount above zero.')
+    tx = Transaction.objects.create(
+        kind=Transaction.Kind.EXPENSE, amount=amount, date=on_date or proposal.due_date,
+        money_account=money_account or rec.money_account, category=rec.category, branch=rec.branch,
+        recurring=rec, created_by=user, description=f'Recurring: {rec.name}')
+    proposal.status, proposal.transaction = RecurringProposal.Status.CONFIRMED, tx
+    proposal.decided_by, proposal.decided_at = user, timezone.now()
+    proposal.save(update_fields=['status', 'transaction', 'decided_by', 'decided_at'])
+    return proposal, tx
+
+
+@db_transaction.atomic
+def skip_recurring(proposal, user, note):
+    from .models import RecurringProposal
+    proposal = RecurringProposal.objects.select_for_update().get(pk=proposal.pk)
+    if proposal.status != RecurringProposal.Status.PENDING:
+        raise ValueError(f'This proposal is already {proposal.get_status_display().lower()}.')
+    proposal.status, proposal.note = RecurringProposal.Status.SKIPPED, note
+    proposal.decided_by, proposal.decided_at = user, timezone.now()
+    proposal.save(update_fields=['status', 'note', 'decided_by', 'decided_at'])
+    return proposal
 
 
 # ---------------------------------------------------------------- reports
