@@ -9,6 +9,8 @@ CRM_WRITE_ROLES = {Role.CEO, Role.COO, Role.SALES, Role.CTO, Role.CMO, Role.HEAD
 DELIVERY_GLOBAL_ROLES = {Role.CEO, Role.COO, Role.HR}
 DELIVERY_MANAGE_ROLES = {Role.CEO, Role.COO}
 BRANCH_HEAD_ROLES = set(HEAD_BRANCH)
+# Approving and paying commissions, moving capital and setting opening balances (decision D2, audit B5-01).
+PAYOUT_APPROVER_ROLES = {Role.CEO}
 
 
 def role_of(user):

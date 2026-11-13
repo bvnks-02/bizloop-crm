@@ -1,7 +1,9 @@
 from decimal import Decimal
 
 from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 
+from core.roles import PAYOUT_APPROVER_ROLES, has_role
 from core.serializers import UserMiniSerializer
 
 from .models import Budget, Category, Commission, MoneyAccount, RecurringExpense, Transaction
@@ -13,6 +15,12 @@ class MoneyAccountSerializer(serializers.ModelSerializer):
     class Meta:
         model = MoneyAccount
         fields = ['id', 'name', 'kind', 'opening_balance', 'is_active', 'notes', 'balance', 'created_at']
+
+    def validate_opening_balance(self, value):
+        current = self.instance.opening_balance if self.instance else Decimal('0')
+        if value != current and not has_role(self.context['request'].user, PAYOUT_APPROVER_ROLES):
+            raise PermissionDenied('Only the CEO can set an opening balance.')
+        return value
 
 
 class CategorySerializer(serializers.ModelSerializer):
@@ -61,7 +69,12 @@ class TransactionSerializer(serializers.ModelSerializer):
             raise serializers.ValidationError('Use the transfer endpoint for transfers.')
         return value
 
+    CAPITAL_KINDS = {'CAPITAL_IN', 'CAPITAL_OUT'}
+
     def validate(self, attrs):
+        kinds = {attrs.get('kind'), getattr(self.instance, 'kind', None)}
+        if kinds & self.CAPITAL_KINDS and not has_role(self.context['request'].user, PAYOUT_APPROVER_ROLES):
+            raise PermissionDenied('Only the CEO can record capital movements.')
         if self.instance is not None:
             if self.instance.voided:
                 raise serializers.ValidationError('A void transaction cannot be edited.')
@@ -126,8 +139,17 @@ class CommissionSerializer(serializers.ModelSerializer):
     class Meta:
         model = Commission
         fields = ['id', 'project', 'project_name', 'contributor', 'contributor_detail', 'role_description', 'basis',
-                  'rate', 'fixed_amount', 'amount', 'estimated_amount', 'status', 'paid_at', 'notes', 'created_at']
-        read_only_fields = ['amount', 'paid_at', 'created_at']
+                  'rate', 'fixed_amount', 'amount', 'estimated_amount', 'status', 'paid_at', 'notes', 'created_by',
+                  'approved_by', 'approved_by_name', 'approved_at', 'paid_by', 'created_at']
+        # Status moves only through the approve / pay / cancel actions (audit B5-01).
+        read_only_fields = ['amount', 'status', 'paid_at', 'created_by', 'approved_by', 'approved_at', 'paid_by',
+                            'created_at']
+
+    approved_by_name = serializers.SerializerMethodField()
+
+    def get_approved_by_name(self, obj):
+        u = obj.approved_by
+        return (u.get_full_name() or u.username) if u else None
 
     def get_estimated_amount(self, obj):
         if obj.status == Commission.Status.PAID:
@@ -135,16 +157,13 @@ class CommissionSerializer(serializers.ModelSerializer):
         from .services import compute_commission_amount
         return str(compute_commission_amount(obj))
 
-    def validate_status(self, value):
-        if value == Commission.Status.PAID:
-            raise serializers.ValidationError('Use the pay action to pay a commission.')
-        if self.instance and self.instance.status == Commission.Status.PAID:
-            raise serializers.ValidationError('A paid commission cannot change status.')
-        return value
-
     def validate(self, attrs):
-        if self.instance and self.instance.status == Commission.Status.PAID:
-            raise serializers.ValidationError('A paid commission cannot be edited.')
+        if self.instance and self.instance.status != Commission.Status.PENDING:
+            locked = [f for f, v in attrs.items() if f != 'notes' and getattr(self.instance, f) != v]
+            if locked:
+                raise serializers.ValidationError(
+                    {f: f'A {self.instance.get_status_display().lower()} commission cannot be changed; '
+                        'cancel it and propose a new one.' for f in locked})
         basis = attrs.get('basis', getattr(self.instance, 'basis', None))
         rate = attrs.get('rate', getattr(self.instance, 'rate', 0))
         if basis != Commission.Basis.FIXED and not (0 < rate <= 100):

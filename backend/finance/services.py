@@ -71,13 +71,14 @@ def pay_commission(commission, money_account, user, paid_on=None):
     """Mark a commission paid and record the matching expense (it becomes a company expense)."""
     if commission.status == Commission.Status.PAID:
         raise ValueError('Commission already paid')
-    if commission.status == Commission.Status.CANCELLED:
-        raise ValueError('Cancelled commission cannot be paid')
+    if commission.status != Commission.Status.APPROVED:
+        raise ValueError('Only an approved commission can be paid; approve it first.')
     commission.amount = compute_commission_amount(commission)
     if commission.amount <= ZERO:
         raise ValueError('Commission amount is zero')
     commission.status = Commission.Status.PAID
     commission.paid_at = paid_on or timezone.localdate()
+    commission.paid_by = user
     commission.save()
     return Transaction.objects.create(
         kind=Transaction.Kind.EXPENSE, amount=commission.amount, date=commission.paid_at,

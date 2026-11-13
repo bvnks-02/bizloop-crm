@@ -1,9 +1,12 @@
 import io
 
+from django.db import transaction as db_transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
+from django.utils import timezone
 from rest_framework import serializers, status, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,6 +14,7 @@ from rest_framework.views import APIView
 from core.audit import AuditLog, AuditMixin, record, snapshot
 from core.csvio import CSVExportMixin
 from core.permissions import FinancePermission, IsFinance
+from core.roles import PAYOUT_APPROVER_ROLES, has_role
 
 from . import services
 from .models import Budget, Category, Commission, MoneyAccount, RecurringExpense, Transaction, account_balances
@@ -158,7 +162,10 @@ class CommissionViewSet(FinanceViewSet):
     search_fields = ['project__name', 'contributor__first_name', 'contributor__username']
 
     def get_queryset(self):
-        return Commission.objects.select_related('project', 'contributor')
+        return Commission.objects.select_related('project', 'contributor', 'approved_by')
+
+    def get_create_kwargs(self):
+        return {'created_by': self.request.user}
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
@@ -177,19 +184,66 @@ class CommissionViewSet(FinanceViewSet):
             raise serializers.ValidationError('A paid commission cannot be deleted.')
         super().perform_destroy(instance)
 
+    def _check_approver(self, c):
+        """Only the CEO approves or pays, and never a commission of their own (decision D2)."""
+        if not has_role(self.request.user, PAYOUT_APPROVER_ROLES):
+            raise PermissionDenied('Only the CEO can approve or pay commissions.')
+        if c.contributor_id == self.request.user.pk:
+            raise PermissionDenied('Nobody can approve or pay their own commission.')
+
+    def _locked(self, pk):
+        return Commission.objects.select_for_update().select_related('project', 'contributor').get(pk=pk)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        self._check_approver(self.get_object())
+        with db_transaction.atomic():
+            c = self._locked(pk)
+            if c.status != Commission.Status.PENDING:
+                return Response({'detail': f'Only a pending commission can be approved (this one is '
+                                           f'{c.get_status_display().lower()}).'}, status=400)
+            c.amount = services.compute_commission_amount(c)
+            c.status = Commission.Status.APPROVED
+            c.approved_by = request.user
+            c.approved_at = timezone.now()
+            c.save(update_fields=['amount', 'status', 'approved_by', 'approved_at'])
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': ['PENDING', 'APPROVED'],
+                                                              'amount': str(c.amount)})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        with db_transaction.atomic():
+            c = self._locked(self.get_object().pk)
+            if c.status not in (Commission.Status.PENDING, Commission.Status.APPROVED):
+                return Response({'detail': 'Only a pending or approved commission can be cancelled.'}, status=400)
+            if c.status == Commission.Status.APPROVED and not has_role(request.user, PAYOUT_APPROVER_ROLES):
+                raise PermissionDenied('Only the CEO can cancel an approved commission.')
+            before = c.status
+            c.status = Commission.Status.CANCELLED
+            c.save(update_fields=['status'])
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, 'CANCELLED'], 'reason': reason})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
     @action(detail=True, methods=['post'])
     def pay(self, request, pk=None):
-        c = self.get_object()
+        self._check_approver(self.get_object())
         account = get_object_or_404(MoneyAccount, pk=request.data.get('money_account'))
-        try:
-            tx = services.pay_commission(c, account, request.user)
-        except ValueError as e:
-            return Response({'detail': str(e)}, status=400)
-        record(request.user, AuditLog.Action.UPDATE, c, {'status': ['APPROVED', 'PAID'], 'amount': str(c.amount)})
-        record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
+        with db_transaction.atomic():
+            c = self._locked(pk)
+            before = c.status
+            try:
+                tx = services.pay_commission(c, account, request.user)
+            except ValueError as e:
+                return Response({'detail': str(e)}, status=400)
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, c.status], 'amount': str(c.amount)})
+            record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
         from notifications.service import notify
         notify(c.contributor, f'Commission paid: {c.amount} DA', c.project.name, link='/profile')
-        return Response(self.get_serializer(c).data)
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
 
 class ReportView(APIView):

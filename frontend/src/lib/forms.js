@@ -1,7 +1,8 @@
 import {
-  ACTIVITY_TYPES, BRANCHES, COMMISSION_BASES, COMMISSION_STATUSES, DEAL_STAGES, FREQUENCIES, INDUSTRIES,
+  ACTIVITY_TYPES, BRANCHES, COMMISSION_BASES, DEAL_STAGES, FREQUENCIES, INDUSTRIES,
   LEAD_SOURCES, LEAD_STATUSES, MONEY_ACCOUNT_KINDS, PRIORITIES, PROJECT_STATUSES, TASK_STATUSES,
 } from './choices';
+import { useAuth } from './auth';
 import { nameOption, useOptions, userOption } from './hooks';
 
 const contactLabel = (c) => c.full_name || c.email || `#${c.id}`;
@@ -9,6 +10,7 @@ const lookup = (r) => ({ value: r.id, label: r.status });
 
 // Field configurations for every create/edit form, with live option lists.
 export function useForms() {
+  const { can } = useAuth();
   const users = useOptions('/users/mini/', userOption);
   const services = useOptions('/services/', (s) => ({ value: s.id, label: s.name }), { is_active: true });
   const sources = useOptions('/contact-sources/', lookup);
@@ -132,7 +134,7 @@ export function useForms() {
     moneyAccount: [
       { name: 'name', label: 'Name', required: true },
       { name: 'kind', label: 'Type', type: 'select', options: MONEY_ACCOUNT_KINDS, default: 'CASH', numeric: false, placeholder: false },
-      { name: 'opening_balance', label: 'Opening balance', type: 'money', min: undefined },
+      { name: 'opening_balance', label: 'Opening balance', type: 'money', min: undefined, show: () => can('approve_payouts') },
       { name: 'is_active', label: 'Active', type: 'checkbox', default: true },
       { name: 'notes', label: 'Notes', span: 2 },
     ],
@@ -153,7 +155,6 @@ export function useForms() {
       { name: 'basis', label: 'Basis', type: 'select', options: COMMISSION_BASES, default: 'PERCENT_REVENUE', numeric: false, placeholder: false },
       { name: 'rate', label: 'Rate', type: 'percent', max: 100, show: (v) => v.basis !== 'FIXED' },
       { name: 'fixed_amount', label: 'Fixed amount', type: 'money', show: (v) => v.basis === 'FIXED' },
-      { name: 'status', label: 'Status', type: 'select', options: COMMISSION_STATUSES.filter((s) => s.value !== 'PAID'), default: 'PENDING', numeric: false, placeholder: false },
       { name: 'notes', label: 'Notes', span: 2 },
     ],
     users,

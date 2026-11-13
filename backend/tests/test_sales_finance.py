@@ -155,6 +155,7 @@ class FinanceTests(BizloopTestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['estimated_amount'], '20000.00')  # 25% of (100k - 20k)
         cid = r.data['id']
+        self.assertEqual(self.client.post(f'/api/finance/commissions/{cid}/approve/').status_code, 200)
         r = self.client.post(f'/api/finance/commissions/{cid}/pay/', {'money_account': self.bank.pk})
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['status'], 'PAID')

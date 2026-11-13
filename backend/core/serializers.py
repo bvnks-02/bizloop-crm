@@ -126,7 +126,7 @@ class MeSerializer(serializers.ModelSerializer):
 
     def get_permissions(self, obj):
         from .roles import (CRM_WRITE_ROLES, DELIVERY_GLOBAL_ROLES, DELIVERY_MANAGE_ROLES, FINANCE_ROLES,
-                            SALES_READ_ROLES, SALES_ROLES, head_branch_of)
+                            PAYOUT_APPROVER_ROLES, SALES_READ_ROLES, SALES_ROLES, head_branch_of)
         r = role_of(obj)
         return {
             'finance': r in FINANCE_ROLES,
@@ -138,6 +138,7 @@ class MeSerializer(serializers.ModelSerializer):
             'delivery_manage': r in DELIVERY_MANAGE_ROLES or head_branch_of(obj) is not None,
             'people_manage': r in {Role.CEO, Role.HR},
             'audit': r == Role.CEO,
+            'approve_payouts': r in PAYOUT_APPROVER_ROLES,
             'ceo': r == Role.CEO,
             'head_branch': head_branch_of(obj),
         }
