@@ -125,6 +125,6 @@ class DashboardView(APIView):
             from finance import services
             s = services.summary()
             data['finance'] = {k: s[k] for k in ('capital', 'month_income', 'month_expense', 'runway_months',
-                                                 'receivable')}
+                                                 'receivable', 'receivable_overdue')}
             data['finance']['budget_alerts'] = len(s['budget_alerts'])
         return Response(data)

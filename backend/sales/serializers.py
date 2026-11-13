@@ -248,6 +248,7 @@ class InvoiceSerializer(DocumentSerializer):
     balance_due = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     net_total = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
     refundable = serializers.DecimalField(max_digits=14, decimal_places=2, read_only=True)
+    days_overdue = serializers.IntegerField(read_only=True)
     project_name = serializers.CharField(source='project.name', read_only=True, default=None)
 
     class Meta:
@@ -255,7 +256,7 @@ class InvoiceSerializer(DocumentSerializer):
         fields = ['id', 'number', 'account', 'account_name', 'contact', 'contact_name', 'deal', 'quote',
                   'project', 'project_name', 'status', 'issue_date', 'due_date', 'discount', 'tax_rate', 'notes',
                   'subtotal', 'tax_amount', 'total', 'amount_paid', 'amount_credited', 'net_total', 'balance_due', 'refundable',
-                  'lines', 'payments', 'refunds', 'credit_notes', 'seller', 'buyer', 'created_at']
+                  'days_overdue', 'lines', 'payments', 'refunds', 'credit_notes', 'seller', 'buyer', 'created_at']
         # Status only moves through the issue/void actions and payments (audit B4-01).
         read_only_fields = ['number', 'status', 'subtotal', 'total', 'amount_paid', 'amount_credited', 'created_at']
 

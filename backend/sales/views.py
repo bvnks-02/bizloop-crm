@@ -1,7 +1,7 @@
 from datetime import timedelta
 
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q, Sum
+from django.db.models import Case, Count, DateField, F, IntegerField, Prefetch, Q, Sum, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
@@ -268,10 +268,18 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
                   'total', 'amount_credited', 'amount_paid']
 
     def get_queryset(self):
-        return Invoice.objects.select_related('account', 'contact', 'project').prefetch_related(
+        late = Q(Invoice.overdue_q())
+        qs = Invoice.objects.select_related('account', 'contact', 'project').prefetch_related(
             'lines', 'credit_notes',
             Prefetch('payments', queryset=Payment.objects.select_related('money_account', 'invoice')),
             Prefetch('refunds', queryset=Refund.objects.select_related('money_account', 'invoice')))
+        if self.request.query_params.get('overdue') in ('1', 'true'):
+            qs = qs.filter(late)
+        # Overdue invoices come first, the most overdue at the top; everything else keeps the usual order.
+        return qs.annotate(
+            is_late=Case(When(late, then=1), default=0, output_field=IntegerField()),
+            late_since=Case(When(late, then=F('due_date')), default=None, output_field=DateField()),
+        ).order_by('-is_late', 'late_since', '-issue_date', '-id')
 
     def get_create_kwargs(self):
         return {'created_by': self.request.user}

@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.conf import settings
 from django.core.validators import MinValueValidator
 from django.db import models, transaction
-from django.db.models import Sum
+from django.db.models import Q, Sum
 from django.utils import timezone
 
 from core.formatting import to_cents
@@ -283,6 +283,18 @@ class Invoice(DocumentBase):
     @property
     def balance_due(self):
         return max(self.net_total - self.amount_paid, ZERO)
+
+    @property
+    def days_overdue(self):
+        """Days past the due date while money is still expected; 0 otherwise (audit UI baseline: overdue cue)."""
+        if self.status in self.OPEN and self.due_date:
+            return max((timezone.localdate() - self.due_date).days, 0)
+        return 0
+
+    @classmethod
+    def overdue_q(cls, today=None):
+        """The one definition of overdue: money still expected and the due date is before today."""
+        return Q(status__in=cls.OPEN, due_date__lt=today or timezone.localdate())
 
     @property
     def refundable(self):

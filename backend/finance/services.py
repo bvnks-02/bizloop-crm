@@ -285,6 +285,8 @@ def summary():
     from sales.models import Invoice
     receivable = q2(Invoice.objects.filter(status__in=Invoice.OPEN).aggregate(
         s=Coalesce(Sum(F('total') - F('amount_credited') - F('amount_paid')), ZERO, output_field=MONEY_FIELD))['s'])
+    overdue = q2(Invoice.objects.filter(Invoice.overdue_q(today)).aggregate(
+        s=Coalesce(Sum(F('total') - F('amount_credited') - F('amount_paid')), ZERO, output_field=MONEY_FIELD))['s'])
     # Earned and not yet paid out, on every live commission (one query; amounts follow client cash).
     pending_commissions = q2(sum((max(compute_commission_amount(c) - commission_paid(c), ZERO)
                                   for c in with_commission_bases(Commission.objects.exclude(status='CANCELLED'))),
@@ -301,6 +303,7 @@ def summary():
         'monthly_burn': burn,
         'runway_months': runway,
         'receivable': receivable,
+        'receivable_overdue': overdue,
         'pending_commissions': pending_commissions,
         'budget_alerts': budget_status(only_alerts=True),
     }
