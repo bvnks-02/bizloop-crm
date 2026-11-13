@@ -1,12 +1,14 @@
-import { FileText, FolderKanban } from 'lucide-react';
+import { CheckCircle2, FileText, FolderKanban, RotateCcw, XCircle } from 'lucide-react';
+import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import RecordActions, { BackLink } from '../../components/RecordActions';
 import Timeline from '../../components/Timeline';
-import { Button, Card, CardHeader, cx, DescList, Empty, ErrorBox, Loading, PageHeader, StatusBadge, useToast } from '../../components/ui';
+import { Button, Card, CardHeader, ConfirmDialog, cx, DescList, Empty, ErrorBox, Loading, PageHeader, StatusBadge, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { BRANCHES, DEAL_STAGES, LEAD_SOURCES, labelOf, QUOTE_STATUSES } from '../../lib/choices';
 import { date, money } from '../../lib/format';
+import { FormModal } from '../../components/ui/Form';
 import { useForms } from '../../lib/forms';
 import { useItem, useList, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
@@ -22,6 +24,7 @@ export default function DealDetail() {
   const navigate = useNavigate();
   const { data: d, isLoading, error } = useItem(`/deals/${id}/`);
   const quotes = useList('/quotes/', { deal: id }, { enabled: can('billing') });
+  const [confirm, setConfirm] = useState(null);
   const move = useSave((stage) => api.post(`/deals/${id}/move/`, { stage }), ['/deals', '/dashboard', '/projects']);
   if (isLoading) return <Loading />;
   if (error) return error.status === 404 ? <Empty title={t('Deal not found')} /> : <ErrorBox error={error} />;
@@ -33,6 +36,9 @@ export default function DealDetail() {
         subtitle={`${money(d.value)} · ${d.probability}% ${t('probability')}`}
         actions={<RecordActions item={d} path="/deals/" fields={forms.deal} title="Edit deal" listUrl="/deals" size="lg"
           canEdit={can('sales_write')} canDelete={can('ceo')}>
+          {can('sales_write') && !closed && <Button icon={CheckCircle2} onClick={() => setConfirm('won')}>{t('Mark won')}</Button>}
+          {can('sales_write') && !closed && <Button variant="secondary" icon={XCircle} onClick={() => setConfirm('lost')}>{t('Mark lost')}</Button>}
+          {can('sales_write') && d.stage === 'LOST' && <Button variant="secondary" icon={RotateCcw} onClick={() => setConfirm('reopen')}>{t('Reopen')}</Button>}
           {can('billing') && d.account && <Button variant="secondary" icon={FileText} onClick={() => navigate(`/quotes?new=1&deal=${d.id}&account=${d.account}`)}>{t('New quote')}</Button>}
           {d.project_id && <Link to={`/projects/${d.project_id}`}><Button variant="secondary" icon={FolderKanban}>{t('Project')}</Button></Link>}
         </RecordActions>} />
@@ -50,6 +56,7 @@ export default function DealDetail() {
           ))}
         </ol>
         {d.stage === 'LOST' && <p className="mt-3 text-sm text-red-600">{t('Lost')}: {d.lost_reason}</p>}
+        {d.stage === 'WON' && <p className="mt-3 text-sm text-emerald-700 dark:text-emerald-400">{t('Won. The project was created from this deal; a won deal cannot be reopened.')}</p>}
       </Card>
       <div className="grid gap-6 lg:grid-cols-3">
         <div className="space-y-6">
@@ -84,6 +91,18 @@ export default function DealDetail() {
           <Timeline filter={{ deal: id }} defaults={{ deal: d.id, contact: d.contact, contact_name: d.contact_name, account: d.account, account_name: d.account_name }} />
         </div>
       </div>
+      <ConfirmDialog open={confirm === 'won'} onClose={() => setConfirm(null)} variant="primary" title={t('Mark this deal as won?')} confirmLabel="Mark won"
+        message={t('A project is created from this deal. This cannot be undone from here.')} loading={move.isPending}
+        onConfirm={() => move.mutateAsync('WON').then(() => { toast(t('Deal won — project created')); setConfirm(null); }).catch((e) => toast(e.message, 'red'))} />
+      <ConfirmDialog open={confirm === 'reopen'} onClose={() => setConfirm(null)} variant="primary" title={t('Reopen this deal?')} confirmLabel="Reopen"
+        message={t('The deal goes back to Contacted and counts in the pipeline again.')} loading={move.isPending}
+        onConfirm={() => move.mutateAsync('CONTACTED').then(() => setConfirm(null)).catch((e) => toast(e.message, 'red'))} />
+      {confirm === 'lost' && (
+        <FormModal open onClose={() => setConfirm(null)} title={t('Mark deal as lost')} path={`/deals/${d.id}/move/`} submitLabel="Save"
+          initial={{ stage: 'LOST' }} invalidate={['/deals', '/dashboard']}
+          fields={[{ name: 'lost_reason', label: 'Why was it lost?', required: true, span: 2, placeholder: 'Price, timing, chose competitor…' }]}
+          transform={(f) => ({ ...f, stage: 'LOST' })} />
+      )}
     </div>
   );
 }
