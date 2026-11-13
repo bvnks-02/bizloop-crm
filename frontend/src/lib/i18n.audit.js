@@ -60,6 +60,7 @@ export const FR_AUDIT = {
     'Téléphone perdu ou connexion sur un ordinateur partagé ? Mettez fin à toutes les sessions, y compris celle-ci.',
   // UI baseline: overdue
   Overdue: 'En retard', 'Late by': 'En retard de', day: 'jour', days: 'jours', 'of which overdue': 'dont en retard',
+  Close: 'Fermer', 'Something went wrong': 'Une erreur est survenue', 'Reload the page. If it happens again, tell the administrator.': "Rechargez la page. Si cela se reproduit, prévenez l'administrateur.", Reload: 'Recharger',
 };
 
 export const AR_AUDIT = {
@@ -122,4 +123,5 @@ export const AR_AUDIT = {
     'فقدت هاتفك أو سجلت الدخول من حاسوب مشترك؟ أنهِ كل الجلسات، بما فيها هذه.',
   // UI baseline: overdue
   Overdue: 'متأخرة', 'Late by': 'متأخرة بـ', day: 'يوم', days: 'يومًا', 'of which overdue': 'منها متأخرة',
+  Close: 'إغلاق', 'Something went wrong': 'حدث خطأ ما', 'Reload the page. If it happens again, tell the administrator.': 'أعد تحميل الصفحة. إذا تكرر ذلك فأبلغ المسؤول.', Reload: 'إعادة التحميل',
 };

@@ -36,22 +36,22 @@ export function Button({ variant = 'primary', size = 'md', loading, icon: Icon, 
 export function IconButton({ icon: Icon, label, className, ...props }) {
   return (
     <button type="button" aria-label={label} title={label} {...props}
-      className={cx('inline-flex h-9 w-9 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:hover:bg-ink-800 dark:hover:text-white transition-colors', className)}>
+      className={cx('inline-flex h-11 w-11 sm:h-9 sm:w-9 items-center justify-center rounded-lg text-ink-500 hover:bg-ink-100 hover:text-ink-900 dark:hover:bg-ink-800 dark:hover:text-white transition-colors', className)}>
       <Icon size={18} aria-hidden />
     </button>
   );
 }
 
-const inputBase = 'rounded-lg border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-3 text-sm text-ink-900 dark:text-ink-50 placeholder:text-ink-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none disabled:bg-ink-50 dark:disabled:bg-ink-800';
+const inputBase = 'rounded-lg border border-ink-200 dark:border-ink-700 bg-white dark:bg-ink-900 px-3 text-base sm:text-sm text-ink-900 dark:text-ink-50 placeholder:text-ink-400 focus:border-brand focus:ring-2 focus:ring-brand/20 focus:outline-none disabled:bg-ink-50 dark:disabled:bg-ink-800';
 
 const width = (className) => (/(^|\s)w-/.test(className || '') ? '' : 'w-full');
-export const Input = ({ className, ...p }) => <input {...p} className={cx(inputBase, width(className), 'h-10', className)} />;
+export const Input = ({ className, ...p }) => <input {...p} className={cx(inputBase, width(className), 'h-11 sm:h-10', className)} />;
 export const Textarea = ({ className, rows = 3, ...p }) => <textarea rows={rows} {...p} className={cx(inputBase, 'w-full py-2', className)} />;
 
 export function Select({ options = [], placeholder, className, ...p }) {
   const { t } = useI18n();
   return (
-    <select {...p} className={cx(inputBase, width(className), 'h-10 pe-8', className)}>
+    <select {...p} className={cx(inputBase, width(className), 'h-11 pe-8 sm:h-10', className)}>
       {placeholder !== false && <option value="">{placeholder || '—'}</option>}
       {options.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
     </select>
@@ -198,26 +198,54 @@ export function Pagination({ page, count, pageSize = 25, onChange }) {
   );
 }
 
+const FOCUSABLE = 'a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+const openModals = [];
+
+// Accessible dialog: focus moves in, Tab stays inside, Escape closes only the top dialog, focus returns to the
+// trigger. `onClose` is read through a ref so a parent re-render never steals focus from the field being typed in.
 export function Modal({ open, onClose, title, children, footer, size = 'md' }) {
+  const { t } = useI18n();
   const ref = useRef(null);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
+  const titleId = useRef(`m${Math.random().toString(36).slice(2, 8)}`).current;
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => e.key === 'Escape' && onClose?.();
+    const opener = document.activeElement;
+    openModals.push(titleId);
+    const onKey = (e) => {
+      if (openModals[openModals.length - 1] !== titleId) return;
+      if (e.key === 'Escape') { e.stopPropagation(); closeRef.current?.(); return; }
+      if (e.key !== 'Tab' || !ref.current) return;
+      const items = [...ref.current.querySelectorAll(FOCUSABLE)].filter((el) => el.offsetParent !== null);
+      if (!items.length) return;
+      const first = items[0], last = items[items.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && (document.activeElement === last || !ref.current.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
+    };
     document.addEventListener('keydown', onKey);
     const prev = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
-    setTimeout(() => ref.current?.querySelector('input,select,textarea,button')?.focus(), 30);
-    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
-  }, [open, onClose]);
+    const timer = setTimeout(() => {
+      if (!ref.current?.contains(document.activeElement)) ref.current?.querySelector('input,select,textarea')?.focus() || ref.current?.querySelector(FOCUSABLE)?.focus();
+    }, 30);
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('keydown', onKey);
+      openModals.splice(openModals.indexOf(titleId), 1);
+      document.body.style.overflow = openModals.length ? 'hidden' : prev;
+      if (opener instanceof HTMLElement && document.contains(opener)) opener.focus();
+    };
+  }, [open, titleId]);
   if (!open) return null;
   const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl', xl: 'max-w-5xl' };
   return createPortal(
-    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-midnight/60 backdrop-blur-[2px]" onClick={onClose} />
       <div ref={ref} className={cx('relative flex max-h-[92vh] w-full flex-col rounded-t-2xl bg-white dark:bg-ink-900 shadow-2xl sm:rounded-2xl', widths[size])}>
         <div className="flex items-center justify-between border-b border-ink-100 dark:border-ink-800 px-5 py-4">
-          <h2 className="font-display text-lg font-bold text-ink-900 dark:text-white">{title}</h2>
-          <IconButton icon={X} label="Close" onClick={onClose} />
+          <h2 id={titleId} className="font-display text-lg font-bold text-ink-900 dark:text-white">{title}</h2>
+          <IconButton icon={X} label={t('Close')} onClick={onClose} />
         </div>
         <div className="flex-1 overflow-y-auto px-5 py-4">{children}</div>
         {footer && <div className="flex justify-end gap-2 border-t border-ink-100 dark:border-ink-800 px-5 py-3">{footer}</div>}
