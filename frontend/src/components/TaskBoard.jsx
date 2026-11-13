@@ -34,12 +34,12 @@ export default function TaskBoard({ params }) {
   return (
     <>
       <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:-mx-8 lg:px-8">
-        <div className="flex min-w-max gap-4">
+        <div className="grid grid-flow-col auto-cols-[minmax(16rem,1fr)] gap-3 lg:auto-cols-[minmax(10.5rem,1fr)]">
           {COLUMNS.map((status) => {
             const items = data?.[status] || [];
             return (
               <section key={status} onDragOver={(e) => { e.preventDefault(); setOver(status); }} onDragLeave={() => setOver(null)} onDrop={() => drop(status)}
-                className={cx('flex w-72 flex-col rounded-xl p-2 transition-colors', status === 'BLOCKED' ? 'bg-red-50/70 dark:bg-red-950/20' : 'bg-ink-100/70 dark:bg-ink-900/60', over === status && 'ring-2 ring-brand/50')}>
+                className={cx('flex min-w-0 flex-col rounded-xl p-2 transition-colors', status === 'BLOCKED' ? 'bg-red-50/70 dark:bg-red-950/20' : 'bg-ink-100/70 dark:bg-ink-900/60', over === status && 'ring-2 ring-brand/50')}>
                 <header className="flex items-center justify-between px-2 py-2 text-xs font-bold uppercase tracking-wide text-ink-600 dark:text-ink-300">
                   <StatusBadge value={status} list={TASK_STATUSES} /> <span>{items.length}</span>
                 </header>
@@ -62,6 +62,14 @@ export default function TaskBoard({ params }) {
                           <Avatar name={task.assignee_detail?.name} size={22} />
                         </span>
                       </div>
+                      {/* Keyboard / touch alternative to drag and drop */}
+                      {(
+                        <select aria-label={t('Move to')} value={task.status} onClick={(e) => e.preventDefault()}
+                          onChange={(e) => { e.preventDefault(); const to = e.target.value; if (to === 'BLOCKED') setBlockFor(task); else move.mutate({ id: task.id, status: to }, { onError: (err) => toast(err.message, 'red') }); }}
+                          className="mt-2 w-full rounded border border-ink-200 bg-transparent px-1 py-0.5 text-[11px] text-ink-500 dark:border-ink-700">
+                          {TASK_STATUSES.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
+                        </select>
+                      )}
                     </Link>
                   ))}
                 </div>

@@ -42,14 +42,14 @@ function Board({ branch }) {
     <>
       <ErrorBox error={open.error} />
       <div className="-mx-4 overflow-x-auto px-4 pb-4 lg:-mx-8 lg:px-8">
-        <div className="flex min-w-max gap-4">
+        <div className="grid grid-flow-col auto-cols-[minmax(16rem,1fr)] gap-3 lg:auto-cols-[minmax(10.5rem,1fr)]">
           {OPEN.map((stage) => {
             const items = deals.filter((d) => d.stage === stage);
             const total = sumMoney(items.map((d) => d.value));
             return (
               <section key={stage} aria-label={t(labelOf(DEAL_STAGES, stage))}
                 onDragOver={(e) => { e.preventDefault(); setOver(stage); }} onDragLeave={() => setOver(null)} onDrop={() => drop(stage)}
-                className={cx('flex w-72 flex-col rounded-xl bg-ink-100/70 dark:bg-ink-900/60 p-2 transition-colors', over === stage && 'ring-2 ring-brand/50')}>
+                className={cx('flex min-w-0 flex-col rounded-xl bg-ink-100/70 dark:bg-ink-900/60 p-2 transition-colors', over === stage && 'ring-2 ring-brand/50')}>
                 <header className="flex items-center justify-between px-2 py-2">
                   <span className="flex items-center gap-2 text-xs font-bold uppercase tracking-wide text-ink-600 dark:text-ink-300">
                     {t(labelOf(DEAL_STAGES, stage))} <span className="rounded-full bg-white dark:bg-ink-800 px-1.5 text-[10px]">{items.length}</span>
@@ -71,7 +71,7 @@ function Board({ branch }) {
                       {can('sales_write') && !['WON', 'LOST'].includes(d.stage) && (
                         <select aria-label={t('Move to stage')} value={d.stage} onClick={(e) => e.preventDefault()}
                           onChange={(e) => { e.preventDefault(); const s = e.target.value; if (s === 'LOST') setLostFor(d); else move.mutate({ id: d.id, stage: s }); }}
-                          className="mt-2 w-full rounded border border-ink-200 dark:border-ink-700 bg-transparent px-1 py-0.5 text-[11px] text-ink-500 lg:hidden">
+                          className="mt-2 w-full rounded border border-ink-200 dark:border-ink-700 bg-transparent px-1 py-0.5 text-[11px] text-ink-500">
                           {DEAL_STAGES.map((o) => <option key={o.value} value={o.value}>{t(o.label)}</option>)}
                         </select>
                       )}

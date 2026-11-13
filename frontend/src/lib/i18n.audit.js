@@ -62,6 +62,7 @@ export const FR_AUDIT = {
   Overdue: 'En retard', 'Late by': 'En retard de', day: 'jour', days: 'jours', 'of which overdue': 'dont en retard',
   Close: 'Fermer', 'Something went wrong': 'Une erreur est survenue', 'Reload the page. If it happens again, tell the administrator.': "Rechargez la page. Si cela se reproduit, prévenez l'administrateur.", Reload: 'Recharger',
   Filters: 'Filtres',
+  'Move to': 'Déplacer vers',
 };
 
 export const AR_AUDIT = {
@@ -126,4 +127,5 @@ export const AR_AUDIT = {
   Overdue: 'متأخرة', 'Late by': 'متأخرة بـ', day: 'يوم', days: 'يومًا', 'of which overdue': 'منها متأخرة',
   Close: 'إغلاق', 'Something went wrong': 'حدث خطأ ما', 'Reload the page. If it happens again, tell the administrator.': 'أعد تحميل الصفحة. إذا تكرر ذلك فأبلغ المسؤول.', Reload: 'إعادة التحميل',
   Filters: 'عوامل التصفية',
+  'Move to': 'نقل إلى',
 };
