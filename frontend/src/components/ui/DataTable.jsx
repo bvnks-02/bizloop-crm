@@ -7,13 +7,14 @@ import { useI18n } from '../../lib/i18n';
 import { Button, Card, cx, Empty, ErrorBox, Input, Loading, Pagination, Select, useToast } from './index';
 
 /*
- columns: [{ key, label, render(row), className, hideOnMobile }]
+ columns: [{ key, label, render(row), className, hideOnMobile }], falsy entries are skipped
  filters: [{ name, label, options }]
 */
 export default function DataTable({
-  path, columns, filters = [], baseParams = {}, rowLink, searchPlaceholder, exportName, importable,
+  path, columns: allColumns, filters = [], baseParams = {}, rowLink, searchPlaceholder, exportName, importable,
   emptyTitle, emptyAction, toolbar, pageSize = 25, onRowClick,
 }) {
+  const columns = allColumns.filter(Boolean); // pages pass `can('x') && {...}` for role-gated columns
   const { t } = useI18n();
   const navigate = useNavigate();
   const toast = useToast();

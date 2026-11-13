@@ -44,7 +44,7 @@ export default function AccountDetail() {
               {(a.address || a.city) && <p className="flex items-center gap-2"><MapPin size={15} className="text-ink-400" />{[a.address, a.city].filter(Boolean).join(', ')}</p>}
               <DescList items={[
                 [t('Owner'), a.owner_detail?.name], [t('Created'), date(a.createdAt)],
-                [t('Last activity'), relative(a.last_activity)], [t('Open deals'), money(a.open_deals_value || 0)],
+                [t('Last activity'), relative(a.last_activity)], can('sales') && [t('Open deals'), money(a.open_deals_value || 0)],
               ]} />
               {a.description && <p className="whitespace-pre-line border-t border-ink-100 dark:border-ink-800 pt-3 text-ink-600 dark:text-ink-300">{a.description}</p>}
             </div>

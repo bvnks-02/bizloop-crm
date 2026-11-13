@@ -21,6 +21,21 @@ class LoginSerializer(TokenObtainPairSerializer):
         return super().validate(attrs)
 
 
+class RoleFieldsMixin:
+    """Drop fields the requesting user may not read or write (audit 0.7). Override `restricted_fields`."""
+
+    def restricted_fields(self, user):
+        return set()
+
+    def get_fields(self):
+        fields = super().get_fields()
+        request = self.context.get('request')
+        if request is not None:
+            for name in self.restricted_fields(request.user):
+                fields.pop(name, None)
+        return fields
+
+
 class UserMiniSerializer(serializers.ModelSerializer):
     name = serializers.SerializerMethodField()
 
@@ -45,8 +60,35 @@ class ProfileSerializer(serializers.ModelSerializer):
         return bool(obj.telegram_chat_id)
 
 
+class ManagedProfileSerializer(RoleFieldsMixin, ProfileSerializer):
+    """Profile as seen by CEO/HR managing people: commission rates are finance data (audit B2-03)."""
+
+    def restricted_fields(self, user):
+        from .roles import FINANCE_ROLES, has_role
+        return set() if has_role(user, FINANCE_ROLES) else {'default_commission_rate'}
+
+
+class DirectoryProfileSerializer(ProfileSerializer):
+    class Meta(ProfileSerializer.Meta):
+        fields = ['role', 'branch', 'job_title', 'skills', 'telegram_linked']
+
+
+class DirectoryUserSerializer(serializers.ModelSerializer):
+    """Team directory for everyone who does not manage people: no contact details, no pay (audit B2-03)."""
+    profile = DirectoryProfileSerializer(read_only=True)
+    name = serializers.SerializerMethodField()
+
+    class Meta:
+        model = User
+        fields = ['id', 'username', 'name', 'first_name', 'last_name', 'is_active', 'profile']
+        read_only_fields = fields
+
+    def get_name(self, obj):
+        return obj.get_full_name() or obj.username
+
+
 class UserSerializer(serializers.ModelSerializer):
-    profile = ProfileSerializer()
+    profile = ManagedProfileSerializer()
     name = serializers.SerializerMethodField()
     password = serializers.CharField(write_only=True, required=False, allow_blank=False)
 

@@ -1,6 +1,7 @@
 from rest_framework import serializers
 
-from core.serializers import UserMiniSerializer
+from core.roles import SALES_READ_ROLES, has_role
+from core.serializers import RoleFieldsMixin, UserMiniSerializer
 
 from .models import ChecklistItem, Project, Task, TaskComment
 
@@ -11,7 +12,13 @@ class ChecklistItemSerializer(serializers.ModelSerializer):
         fields = ['id', 'project', 'title', 'done', 'position']
 
 
-class ProjectSerializer(serializers.ModelSerializer):
+class ProjectSerializer(RoleFieldsMixin, serializers.ModelSerializer):
+    # The budget is the client price (filled from the deal value) and the post-mortem is internal (audit B6-01).
+    MONEY_FIELDS = {'budget', 'deal', 'postmortem'}
+
+    def restricted_fields(self, user):
+        return set() if has_role(user, SALES_READ_ROLES) else self.MONEY_FIELDS
+
     owner_detail = UserMiniSerializer(source='owner', read_only=True)
     members_detail = UserMiniSerializer(source='members', many=True, read_only=True)
     account_name = serializers.CharField(source='account.name', read_only=True, default=None)

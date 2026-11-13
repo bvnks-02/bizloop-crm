@@ -1,11 +1,12 @@
 from rest_framework import serializers
 
-from core.serializers import UserMiniSerializer
+from core.roles import SALES_READ_ROLES, has_role
+from core.serializers import RoleFieldsMixin, UserMiniSerializer
 
 from .models import Account, Activity, ActivityStatus, Contact, ContactSource, ContactStatus
 
 
-class AccountSerializer(serializers.ModelSerializer):
+class AccountSerializer(RoleFieldsMixin, serializers.ModelSerializer):
     owner_detail = UserMiniSerializer(source='owner', read_only=True)
     createdBy = UserMiniSerializer(read_only=True)
     contacts_count = serializers.IntegerField(read_only=True, default=0)
@@ -19,6 +20,9 @@ class AccountSerializer(serializers.ModelSerializer):
                   'owner', 'owner_detail', 'createdBy', 'createdAt', 'updatedAt', 'isActive',
                   'contacts_count', 'activities_count', 'last_activity', 'open_deals_value']
         read_only_fields = ['createdAt', 'updatedAt']
+
+    def restricted_fields(self, user):
+        return set() if has_role(user, SALES_READ_ROLES) else {'open_deals_value'}
 
 
 class ContactSerializer(serializers.ModelSerializer):
@@ -72,7 +76,34 @@ class ActivitySerializer(serializers.ModelSerializer):
         title = attrs.get('title', getattr(self.instance, 'title', ''))
         if not (desc or title):
             raise serializers.ValidationError({'description': 'Description is required.'})
+        self._check_scope(attrs)
         return attrs
+
+    def _check_scope(self, attrs):
+        """Links may only point at records the user can see (audit B3-04)."""
+        from core.scoping import scope_sales
+        from sales.models import Deal, Lead
+        from .views import contributor_account_ids
+        user = self.context['request'].user
+        visible = {
+            'deal': lambda: scope_sales(Deal.objects.all(), user) if has_role(user, SALES_READ_ROLES)
+            else Deal.objects.none(),
+            'lead': lambda: scope_sales(Lead.objects.all(), user) if has_role(user, SALES_READ_ROLES)
+            else Lead.objects.none(),
+        }
+        from core.models import Role
+        from core.roles import role_of
+        if role_of(user) == Role.CONTRIBUTOR:
+            ids = contributor_account_ids(user)
+            visible['account'] = lambda: Account.objects.filter(pk__in=ids)
+            visible['contact'] = lambda: Contact.objects.filter(account_id__in=ids)
+        errors = {}
+        for name, qs in visible.items():
+            obj = attrs.get(name)
+            if obj is not None and not qs().filter(pk=obj.pk).exists():
+                errors[name] = 'Not found.'
+        if errors:
+            raise serializers.ValidationError(errors)
 
 
 class ActivityStatusSerializer(serializers.ModelSerializer):

@@ -8,7 +8,7 @@ from core.audit import AuditMixin
 from core.csvio import CSVExportMixin
 from core.models import Role
 from core.permissions import can_see_finance
-from core.roles import head_branch_of, role_of
+from core.roles import SALES_READ_ROLES, has_role, head_branch_of, role_of
 from core.scoping import scope_projects, scope_tasks
 from notifications.models import Notification
 from notifications.service import notify
@@ -46,6 +46,11 @@ class ProjectViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
             tasks_done=Count('tasks', filter=Q(tasks__status='DONE'), distinct=True),
             tasks_blocked=Count('tasks', filter=Q(tasks__status='BLOCKED'), distinct=True))
         return scope_projects(qs, self.request.user)
+
+    def get_csv_fields(self):
+        if has_role(self.request.user, SALES_READ_ROLES):
+            return self.csv_fields
+        return [f for f in self.csv_fields if f not in ProjectSerializer.MONEY_FIELDS]
 
     def get_create_kwargs(self):
         kw = {'created_by': self.request.user}

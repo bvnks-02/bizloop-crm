@@ -52,7 +52,7 @@ export default function Team() {
           { key: 'branch', label: 'Branch', hideOnMobile: true, render: (u) => t(labelOf(BRANCHES, u.profile.branch)) },
           { key: 'skills', label: 'Skills', hideOnMobile: true, render: (u) => <span className="line-clamp-1 text-xs">{u.profile.skills || '—'}</span> },
           { key: 'telegram', label: 'Telegram', hideOnMobile: true, render: (u) => <Badge tone={u.profile.telegram_linked ? 'green' : 'gray'}>{u.profile.telegram_linked ? t('Linked') : t('Not linked')}</Badge> },
-          { key: 'last_login', label: 'Last seen', hideOnMobile: true, render: (u) => relative(u.last_login) },
+          can('people_manage') && { key: 'last_login', label: 'Last seen', hideOnMobile: true, render: (u) => relative(u.last_login) },
           { key: 'is_active', label: 'Status', render: (u) => <Badge tone={u.is_active ? 'green' : 'gray'}>{t(u.is_active ? 'Active' : 'Inactive')}</Badge> },
         ]} />
       {editing && <FormModal open onClose={() => setEditing(null)} title={t(editing.id ? 'Edit member' : 'Add member')} size="lg"

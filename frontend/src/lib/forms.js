@@ -112,10 +112,10 @@ export function useForms() {
       { name: 'status', label: 'Status', type: 'select', options: PROJECT_STATUSES, default: 'PLANNED', numeric: false, placeholder: false },
       { name: 'start_date', label: 'Start', type: 'date' },
       { name: 'due_date', label: 'Due date', type: 'date' },
-      { name: 'budget', label: 'Budget', type: 'money' },
+      { name: 'budget', label: 'Budget', type: 'money', show: () => can('sales') },
       { name: 'members', label: 'Team members', type: 'multiselect', options: users, hint: 'Ctrl/Cmd-click to pick several' },
       { name: 'description', label: 'Description', type: 'textarea', span: 2 },
-      { name: 'postmortem', label: 'Internal post-mortem', type: 'textarea', span: 2, hint: 'What happened, root cause, what changes' },
+      { name: 'postmortem', label: 'Internal post-mortem', type: 'textarea', span: 2, hint: 'What happened, root cause, what changes', show: () => can('sales') },
     ],
     task: [
       { name: 'title', label: 'Title', required: true, span: 2 },

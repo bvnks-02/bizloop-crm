@@ -6,7 +6,8 @@ from core.audit import AuditMixin
 from core.csvio import CSVExportMixin, CSVImportMixin
 from core.models import Role
 from core.permissions import CRMPermission, LookupPermission
-from core.roles import role_of
+from core.roles import SALES_READ_ROLES, has_role, role_of
+from core.scoping import scope_activities
 
 from .models import Account, Activity, ActivityStatus, Contact, ContactSource, ContactStatus
 from .serializers import (AccountSerializer, ActivitySerializer, ActivityStatusSerializer, ContactSerializer,
@@ -42,8 +43,10 @@ class AccountViewSet(CSVImportMixin, CRMViewSet):
         qs = Account.objects.select_related('owner', 'createdBy').annotate(
             contacts_count=Count('lead_account_contacts', distinct=True),
             last_activity=Subquery(last),
-            open_deals_value=Subquery(open_value, output_field=DecimalField(max_digits=14, decimal_places=2)),
         )
+        if has_role(self.request.user, SALES_READ_ROLES):  # pipeline value is sales data (audit V1-26)
+            qs = qs.annotate(open_deals_value=Subquery(open_value,
+                                                        output_field=DecimalField(max_digits=14, decimal_places=2)))
         if self.action == 'retrieve':
             qs = qs.annotate(activities_count=Count('activities', distinct=True))
         if role_of(self.request.user) == Role.CONTRIBUTOR:
@@ -83,10 +86,7 @@ class ActivityViewSet(CRMViewSet):
 
     def get_queryset(self):
         qs = Activity.objects.select_related('contact', 'account', 'deal', 'lead', 'status', 'createdBy')
-        if role_of(self.request.user) == Role.CONTRIBUTOR:
-            qs = qs.filter(Q(createdBy=self.request.user) |
-                           Q(account_id__in=contributor_account_ids(self.request.user)))
-        return qs
+        return scope_activities(qs, self.request.user)
 
 
 class ActivityStatusViewSet(AuditMixin, viewsets.ModelViewSet):

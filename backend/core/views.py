@@ -11,8 +11,8 @@ from .audit import AuditMixin, record, snapshot
 from .models import AuditLog, Role
 from .permissions import CEOOnly, RolePermission
 from .roles import has_role, is_ceo
-from .serializers import (AuditLogSerializer, ChangePasswordSerializer, LoginSerializer, MeSerializer,
-                          UserMiniSerializer, UserSerializer)
+from .serializers import (AuditLogSerializer, ChangePasswordSerializer, DirectoryUserSerializer, LoginSerializer,
+                          MeSerializer, UserMiniSerializer, UserSerializer)
 
 User = get_user_model()
 
@@ -77,6 +77,8 @@ class UserViewSet(UserAuditMixin, viewsets.ModelViewSet):
     def get_serializer_class(self):
         if self.action == 'mini':
             return UserMiniSerializer
+        if not has_role(self.request.user, {Role.CEO, Role.HR}):
+            return DirectoryUserSerializer
         return UserSerializer
 
     def create(self, request, *args, **kwargs):
