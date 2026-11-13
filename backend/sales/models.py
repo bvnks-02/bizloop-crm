@@ -6,6 +6,7 @@ from django.db import models, transaction
 from django.db.models import Sum
 from django.utils import timezone
 
+from core.formatting import to_cents
 from core.models import Branch
 
 User = settings.AUTH_USER_MODEL
@@ -174,12 +175,13 @@ class DocumentBase(models.Model):
     def needs_number(self):
         return True
 
+    @property
+    def tax_amount(self):
+        return self.total - max(self.subtotal - self.discount, ZERO)
+
     def recalculate(self, save=True):
-        subtotal = self.lines.aggregate(s=Sum(models.F('quantity') * models.F('unit_price'),
-                                              output_field=models.DecimalField(**MONEY)))['s'] or ZERO
-        self.subtotal = subtotal.quantize(Decimal('0.01'))
-        taxable = max(self.subtotal - self.discount, ZERO)
-        self.total = (taxable + taxable * self.tax_rate / Decimal(100)).quantize(Decimal('0.01'))
+        # Each line is rounded first, so the printed lines always add up to the subtotal (audit B4-14).
+        self.subtotal, _, self.total = document_totals(self.lines.all(), self.discount, self.tax_rate)
         if save:
             type(self).objects.filter(pk=self.pk).update(subtotal=self.subtotal, total=self.total)
 
@@ -196,6 +198,14 @@ class DocumentBase(models.Model):
         return super().save(*args, **kwargs)
 
 
+def document_totals(lines, discount, tax_rate):
+    """(subtotal, tax, total) from rounded line amounts; the one place document money is computed."""
+    subtotal = sum((to_cents(l.quantity * l.unit_price) for l in lines), ZERO)
+    taxable = max(subtotal - (discount or ZERO), ZERO)
+    tax = to_cents(taxable * (tax_rate or ZERO) / Decimal(100))
+    return subtotal, tax, taxable + tax
+
+
 class LineBase(models.Model):
     service = models.ForeignKey(Service, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     description = models.CharField(max_length=255)
@@ -210,7 +220,7 @@ class LineBase(models.Model):
 
     @property
     def amount(self):
-        return (self.quantity * self.unit_price).quantize(Decimal('0.01'))
+        return to_cents(self.quantity * self.unit_price)
 
 
 class Quote(DocumentBase):

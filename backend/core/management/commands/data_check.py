@@ -16,16 +16,18 @@ from django.db.models import Count, DecimalField, F, Q, Sum
 from django.db.models.functions import Coalesce
 
 from finance.models import Commission, Transaction
-from sales.models import Invoice, Payment, Quote, Refund
+from sales.models import Invoice, Payment, Quote, Refund, document_totals
 
 ZERO = Decimal('0.00')
 CENT = Decimal('0.01')
 
 
-def expected_totals(doc, lines_subtotal):
-    subtotal = (lines_subtotal or ZERO).quantize(CENT)
-    taxable = max(subtotal - doc.discount, ZERO)
-    return subtotal, (taxable + taxable * doc.tax_rate / Decimal(100)).quantize(CENT)
+def expected_totals(doc, lines):
+    """Accepted (subtotal, total) pairs: the current per-line rounding, and the rule used before 1.5."""
+    subtotal, _, total = document_totals(lines, doc.discount, doc.tax_rate)
+    raw = sum((l.quantity * l.unit_price for l in lines), ZERO).quantize(CENT)
+    taxable = max(raw - doc.discount, ZERO)
+    return {(subtotal, total), (raw, (taxable + taxable * doc.tax_rate / Decimal(100)).quantize(CENT))}
 
 
 class Command(BaseCommand):
@@ -39,18 +41,17 @@ class Command(BaseCommand):
         add = lambda check, **row: findings[check].append(row)  # noqa: E731
 
         money = DecimalField(max_digits=14, decimal_places=2)
-        invoices = (Invoice.objects.select_related('account')
-                    .annotate(lines_sum=Sum(F('lines__quantity') * F('lines__unit_price'), output_field=money))
-                    .order_by('id'))
+        invoices = Invoice.objects.select_related('account').prefetch_related('lines').order_by('id')
         live_paid = dict(Payment.objects.filter(voided=False).values('invoice')
                          .annotate(s=Sum('amount')).values_list('invoice', 's'))
         refunded = dict(Refund.objects.filter(voided=False).values('invoice')
                         .annotate(s=Sum('amount')).values_list('invoice', 's'))
         for inv in invoices:
             ref = {'invoice': inv.number, 'id': inv.pk, 'status': inv.status, 'client': inv.account.name}
-            subtotal, total = expected_totals(inv, inv.lines_sum)
-            if (subtotal, total) != (inv.subtotal, inv.total):
-                add('invoice_total_differs_from_lines', **ref, stored_total=inv.total, lines_total=total)
+            accepted = expected_totals(inv, list(inv.lines.all()))
+            if (inv.subtotal, inv.total) not in accepted:
+                add('invoice_total_differs_from_lines', **ref, stored_total=inv.total,
+                    lines_total=sorted(t for _, t in accepted)[0])
             paid = live_paid.get(inv.pk, ZERO) - refunded.get(inv.pk, ZERO)
             net = max(inv.total - inv.amount_credited, ZERO)
             if paid != inv.amount_paid:
