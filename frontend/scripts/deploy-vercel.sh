@@ -8,6 +8,7 @@
 # Receipts are served through /api (X-Accel-Redirect), so there is no /media rewrite.
 # Requires `vercel login` once. The upload runs from a folder outside git: on the Hobby plan Vercel blocks
 # deployments whose git commit author is not a member of the Vercel account.
+# In CI, set VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID and API_ORIGIN instead of logging in.
 set -e
 cd "$(dirname "$0")/.."
 case "${API_ORIGIN:-}" in
@@ -16,13 +17,15 @@ case "${API_ORIGIN:-}" in
 esac
 API_ORIGIN=${API_ORIGIN%/}
 ../scripts/require-green.sh
-[ -f .vercel/project.json ] || vercel link --yes --project frontend
-vercel pull --yes --environment=production >/dev/null
+VC="vercel${VERCEL_TOKEN:+ --token $VERCEL_TOKEN}"
+[ -f .vercel/project.json ] || [ -n "${VERCEL_PROJECT_ID:-}" ] || $VC link --yes --project frontend
+$VC pull --yes --environment=production >/dev/null
 # Fill the origin into vercel.json for this build only; the committed file keeps the placeholder.
 cp vercel.json vercel.json.orig
-trap 'mv -f vercel.json.orig vercel.json; [ -n "${tmp:-}" ] && rm -rf "$tmp"' EXIT
+tmp=
+trap 'mv -f vercel.json.orig vercel.json; [ -z "$tmp" ] || rm -rf "$tmp"' EXIT
 sed -i "s#__API_ORIGIN__#$API_ORIGIN#" vercel.json
-vercel build --prod --yes
+$VC build --prod --yes
 tmp=$(mktemp -d)
 cp -r .vercel "$tmp/"
-(cd "$tmp" && vercel deploy --prebuilt --prod --yes)
+(cd "$tmp" && $VC deploy --prebuilt --prod --yes)

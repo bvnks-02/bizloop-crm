@@ -47,12 +47,12 @@ class AuthTests(BizloopTestCase):
 
 
 class FinanceAccessTests(BizloopTestCase):
-    def test_only_ceo_and_sales_reach_finance(self):
+    def test_only_ceo_hr_and_sales_reach_finance(self):
         for role in Role:
             self.as_(role)
             for url in FINANCE_URLS:
                 code = self.client.get(url).status_code
-                if role in (Role.CEO, Role.SALES):
+                if role in (Role.CEO, Role.HR, Role.SALES):
                     self.assertEqual(code, 200, f'{role} {url}')
                 else:
                     self.assertEqual(code, 403, f'{role} {url}')
@@ -72,23 +72,31 @@ class FinanceAccessTests(BizloopTestCase):
 
 
 class PeopleTests(BizloopTestCase):
-    def test_only_ceo_creates_users(self):
+    def test_only_ceo_and_hr_create_users(self):
         payload = {'username': 'newbie', 'first_name': 'New', 'password': 'Strong-Pass-123!',
                    'profile': {'role': 'CONTRIBUTOR', 'branch': 'MEDIA'}}
-        self.as_(Role.HR)
+        self.as_(Role.COO)
         self.assertEqual(self.client.post('/api/users/', payload, format='json').status_code, 403)
+        self.as_(Role.HR)
+        self.assertEqual(self.client.post('/api/users/', {**payload, 'username': 'hr-made'}, format='json').status_code, 201)
         self.as_(Role.CEO)
         r = self.client.post('/api/users/', payload, format='json')
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['profile']['branch'], 'MEDIA')
 
-    def test_hr_edits_profile_but_not_role(self):
+    def test_hr_edits_profile_and_role(self):
         target = self.users[Role.CONTRIBUTOR]
         self.as_(Role.HR)
         r = self.client.patch(f'/api/users/{target.pk}/', {'profile': {'job_title': 'Designer'}}, format='json')
         self.assertEqual(r.status_code, 200, r.data)
+        r = self.client.patch(f'/api/users/{target.pk}/', {'profile': {'role': 'SALES'}}, format='json')
+        self.assertEqual(r.status_code, 200, r.data)
+
+    def test_other_roles_cannot_change_roles(self):
+        target = self.users[Role.CONTRIBUTOR]
+        self.as_(Role.COO)
         r = self.client.patch(f'/api/users/{target.pk}/', {'profile': {'role': 'CEO'}}, format='json')
-        self.assertEqual(r.status_code, 400)
+        self.assertIn(r.status_code, (400, 403))
 
     def test_delete_user_deactivates(self):
         self.as_(Role.CEO)
@@ -143,11 +151,10 @@ class SalesScopingTests(BizloopTestCase):
         r = self.client.post('/api/deals/', {'title': 'Mine', 'branch': 'ENGINEERING', 'value': '100'})
         self.assertEqual(r.status_code, 201, r.data)
 
-    def test_contributor_and_hr_have_no_sales_access(self):
-        for role in (Role.CONTRIBUTOR, Role.HR):
-            self.as_(role)
-            self.assertEqual(self.client.get('/api/leads/').status_code, 403)
-            self.assertEqual(self.client.get('/api/deals/').status_code, 403)
+    def test_contributor_has_no_sales_access(self):
+        self.as_(Role.CONTRIBUTOR)
+        self.assertEqual(self.client.get('/api/leads/').status_code, 403)
+        self.assertEqual(self.client.get('/api/deals/').status_code, 403)
 
     def test_coo_reads_but_cannot_write_deals(self):
         self.as_(Role.COO)
@@ -182,10 +189,12 @@ class TaskPermissionTests(BizloopTestCase):
         self.assertTrue(self.users[Role.COO].notifications.filter(kind='BLOCKED').exists())
         self.assertTrue(self.users[Role.CTO].notifications.filter(kind='BLOCKED').exists())
 
-    def test_hr_is_read_only(self):
+    def test_hr_manages_tasks(self):
         self.as_(Role.HR)
         self.assertEqual(self.client.get('/api/tasks/').status_code, 200)
-        self.assertEqual(self.client.patch(f'/api/tasks/{self.task.pk}/', {'progress': 10}).status_code, 403)
+        self.assertEqual(self.client.patch(f'/api/tasks/{self.task.pk}/', {'progress': 10}).status_code, 200)
+        r = self.client.post('/api/tasks/', {'title': 'For someone', 'assignee': self.contrib2.pk})
+        self.assertEqual(r.status_code, 201, r.data)
 
     def test_contributor_creates_only_personal_tasks(self):
         self.as_(Role.CONTRIBUTOR)
@@ -200,3 +209,31 @@ class TaskPermissionTests(BizloopTestCase):
                                              'assignee': self.users[Role.CONTRIBUTOR].pk, 'priority': 'URGENT'})
         self.assertEqual(r.status_code, 201, r.data)
         self.assertTrue(self.users[Role.CONTRIBUTOR].notifications.filter(kind='ASSIGNED').exists())
+
+
+class HRFullAccessTests(BizloopTestCase):
+    """HR has every permission the CEO has."""
+
+    def test_hr_permissions_match_ceo(self):
+        self.as_(Role.CEO)
+        ceo = self.client.get('/api/auth/me/').data['permissions']
+        self.as_(Role.HR)
+        hr = self.client.get('/api/auth/me/').data['permissions']
+        self.assertEqual({k: v for k, v in hr.items() if k != 'head_branch'},
+                         {k: v for k, v in ceo.items() if k != 'head_branch'})
+        self.assertTrue(all(v for k, v in hr.items() if k != 'head_branch'))
+
+    def test_hr_reaches_every_area(self):
+        self.as_(Role.HR)
+        for url in ('/api/leads/', '/api/deals/', '/api/quotes/', '/api/invoices/', '/api/payments/',
+                    '/api/finance/transactions/', '/api/finance/commissions/', '/api/audit-log/', '/api/projects/',
+                    '/api/tasks/', '/api/accounts/', '/api/users/'):
+            r = self.client.get(url)
+            self.assertNotIn(r.status_code, (401, 403), url)
+
+    def test_hr_writes_sales_and_finance(self):
+        self.as_(Role.HR)
+        r = self.client.post('/api/deals/', {'title': 'HR deal', 'branch': 'MEDIA', 'value': '100'})
+        self.assertEqual(r.status_code, 201, r.data)
+        r = self.client.post('/api/leads/', {'name': 'HR lead', 'source': 'OTHER', 'phone': '0555 00 11 22'})
+        self.assertEqual(r.status_code, 201, r.data)

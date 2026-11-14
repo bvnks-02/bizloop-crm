@@ -10,7 +10,7 @@ from sales.models import Deal, Lead
 from .base import BizloopTestCase
 
 ALL_ROLES = [Role.CEO, Role.COO, Role.HR, Role.CTO, Role.CMO, Role.HEAD_AI, Role.SALES, Role.CONTRIBUTOR]
-SALES_READ = {Role.CEO, Role.SALES, Role.COO, Role.CTO, Role.CMO, Role.HEAD_AI}
+SALES_READ = {Role.CEO, Role.HR, Role.SALES, Role.COO, Role.CTO, Role.CMO, Role.HEAD_AI}
 
 DIRECTORY_KEYS = {'id', 'username', 'name', 'first_name', 'last_name', 'is_active', 'profile'}
 DIRECTORY_PROFILE_KEYS = {'role', 'branch', 'job_title', 'skills', 'telegram_linked'}
@@ -51,7 +51,7 @@ class FieldVisibilityTests(BizloopTestCase):
             if role in (Role.CEO, Role.HR):
                 self.assertTrue(PRIVATE_USER_KEYS <= set(row), role)
                 self.assertIn('phone', row['profile'])
-                self.assertEqual('default_commission_rate' in row['profile'], role == Role.CEO, role)
+                self.assertEqual('default_commission_rate' in row['profile'], role in (Role.CEO, Role.HR), role)
             else:
                 self.assertEqual(set(row), DIRECTORY_KEYS, role)
                 self.assertEqual(set(row['profile']), DIRECTORY_PROFILE_KEYS, role)
@@ -96,12 +96,12 @@ class FieldVisibilityTests(BizloopTestCase):
         return {a['id'] for a in rows(self.client.get('/api/activities/'))}
 
     def test_activities_follow_their_parent(self):
-        self.assertEqual(self.visible_notes(Role.HR), {self.note_plain.pk})
+        self.assertEqual(self.visible_notes(Role.HR), {self.note_plain.pk, self.note_deal.pk, self.note_lead.pk})  # full access
         self.assertEqual(self.visible_notes(Role.CONTRIBUTOR), {self.note_plain.pk})
         self.assertEqual(self.visible_notes(Role.CTO), {self.note_plain.pk})  # deal and lead are in MEDIA
         self.assertEqual(self.visible_notes(Role.CMO), {self.note_plain.pk, self.note_deal.pk, self.note_lead.pk})
         self.assertEqual(self.visible_notes(Role.SALES), {self.note_plain.pk, self.note_deal.pk, self.note_lead.pk})
-        self.as_(Role.HR)
+        self.as_(Role.CONTRIBUTOR)
         self.assertEqual(rows(self.client.get(f'/api/activities/?deal={self.deal.pk}')), [])
 
     def test_activity_cannot_attach_to_records_out_of_scope(self):

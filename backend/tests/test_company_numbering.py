@@ -15,18 +15,21 @@ LINE = [{'description': 'Site', 'quantity': '1', 'unit_price': '1000.00'}]
 
 class CompanySettingsTests(BizloopTestCase):
     def test_everyone_reads_only_ceo_writes(self):
-        for role in (Role.SALES, Role.CONTRIBUTOR, Role.HR):
+        for role in (Role.SALES, Role.CONTRIBUTOR, Role.COO):
             self.as_(role)
             self.assertEqual(self.client.get('/api/company/').status_code, 200, role)
             r = self.client.patch('/api/company/', {'nif': '000'}, format='json')
             self.assertEqual(r.status_code, 403, role)
+        self.as_(Role.HR)  # HR has CEO-level access since the full-access change on main
+        self.assertEqual(self.client.patch('/api/company/', {'nif': '001'}, format='json').status_code, 200)
+        AuditLog.objects.filter(model='core.companysettings').delete()
         self.as_(Role.CEO)
         r = self.client.patch('/api/company/', {'nif': '001234567890123', 'default_tax_rate': '19.00'},
                               format='json')
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(CompanySettings.load().nif, '001234567890123')
         row = AuditLog.objects.get(model='core.companysettings')
-        self.assertEqual(row.changes['nif'], ['', '001234567890123'])
+        self.assertEqual(row.changes['nif'], ['001', '001234567890123'])
 
     def test_prefixes_are_validated(self):
         self.as_(Role.CEO)

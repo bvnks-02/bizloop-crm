@@ -4,7 +4,7 @@ from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
 from .models import AuditLog, Profile, Role
-from .roles import is_ceo, role_of
+from .roles import has_role, is_ceo, role_of
 
 User = get_user_model()
 
@@ -82,7 +82,7 @@ class ManagedProfileSerializer(RoleFieldsMixin, ProfileSerializer):
     """Profile as seen by CEO/HR managing people: commission rates are finance data (audit B2-03)."""
 
     def restricted_fields(self, user):
-        from .roles import FINANCE_ROLES, has_role
+        from .roles import FINANCE_ROLES
         return set() if has_role(user, FINANCE_ROLES) else {'default_commission_rate'}
 
 
@@ -130,7 +130,7 @@ class UserSerializer(serializers.ModelSerializer):
         request = self.context['request']
         profile = attrs.get('profile') or {}
         if not is_ceo(request.user):
-            # HR may edit people details, never roles, commission rates or account status.
+            # Other roles never change roles, commission rates or account status (CEO and HR can).
             for f in ('role', 'default_commission_rate'):
                 if f in profile:
                     raise serializers.ValidationError({'profile': {f: 'Only the CEO can change this.'}})
@@ -208,10 +208,10 @@ class MeSerializer(serializers.ModelSerializer):
             'billing': r in SALES_ROLES,
             'delivery_all': r in DELIVERY_GLOBAL_ROLES,
             'delivery_manage': r in DELIVERY_MANAGE_ROLES or head_branch_of(obj) is not None,
-            'people_manage': r in {Role.CEO, Role.HR},
-            'audit': r == Role.CEO,
-            'approve_payouts': r in PAYOUT_APPROVER_ROLES,
-            'ceo': r == Role.CEO,
+            'people_manage': is_ceo(obj),
+            'audit': is_ceo(obj),
+            'approve_payouts': has_role(obj, PAYOUT_APPROVER_ROLES),
+            'ceo': is_ceo(obj),
             'head_branch': head_branch_of(obj),
         }
 

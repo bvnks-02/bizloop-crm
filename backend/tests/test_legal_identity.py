@@ -16,7 +16,7 @@ class LegalIdentityTests(BizloopTestCase):
         self.as_(Role.CONTRIBUTOR)
         row = self.client.get(f'/api/accounts/{self.acc.pk}/').data
         self.assertNotIn('nif', row)
-        self.as_(Role.HR)
+        self.as_(Role.CONTRIBUTOR)
         self.client.patch(f'/api/accounts/{self.acc.pk}/', {'nif': 'hacked'}, format='json')
         self.acc.refresh_from_db()
         self.assertEqual(self.acc.nif, '000016001234567')

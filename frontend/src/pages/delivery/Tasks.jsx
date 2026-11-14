@@ -29,7 +29,7 @@ export default function Tasks() {
   return (
     <>
       <PageHeader title={t('Tasks')} subtitle={t('Backlog → To Do → In Progress → Review → Done')}
-        actions={user?.role !== 'HR' && <Button icon={Plus} onClick={() => quickAdd('task', { assignee: user?.id })}>{t('New task')}</Button>} />
+        actions={<Button icon={Plus} onClick={() => quickAdd('task', { assignee: user?.id })}>{t('New task')}</Button>} />
       <div className="mb-4 flex flex-wrap items-center gap-2">
         {wide && <Tabs value={scope} onChange={setScope} tabs={[{ value: 'mine', label: 'Mine' }, { value: 'all', label: 'Team' }]} />}
         {wide && scope === 'all' && <Select options={users} placeholder={`${t('Assignee')}: ${t('All')}`} value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-auto" />}
