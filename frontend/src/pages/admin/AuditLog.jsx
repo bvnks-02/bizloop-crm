@@ -5,7 +5,21 @@ import { dateTime } from '../../lib/format';
 import { useI18n } from '../../lib/i18n';
 
 const TONE = { create: 'green', update: 'blue', delete: 'red', void: 'amber', login: 'gray' };
-const ACTIONS = ['create', 'update', 'delete', 'void'].map((v) => ({ value: v, label: v }));
+const RESULT = { ok: { tone: 'green', label: 'Signed in' }, failed: { tone: 'red', label: 'Wrong password' }, locked: { tone: 'amber', label: 'Locked out' } };
+const SKIP = new Set(['id', 'updated_at', 'created_at']);
+
+// One readable line per row: sign-in outcome and address, or which fields a change touched.
+function Summary({ row, t }) {
+  const c = row.changes || {};
+  if (row.action === 'login') {
+    const r = RESULT[c.result];
+    return <span className="flex flex-wrap items-center gap-2">{r && <Badge tone={r.tone}>{t(r.label)}</Badge>}<span className="text-xs text-ink-500" dir="ltr">{c.ip}</span></span>;
+  }
+  const keys = Object.keys(c).filter((k) => !SKIP.has(k));
+  if (!keys.length) return <span className="text-ink-400">—</span>;
+  return <span className="text-xs text-ink-500">{keys.slice(0, 3).join(', ')}{keys.length > 3 ? ` +${keys.length - 3}` : ''}</span>;
+}
+const ACTIONS = ['create', 'update', 'delete', 'void', 'login'].map((v) => ({ value: v, label: v }));
 
 export default function AuditLog() {
   const { t } = useI18n();
@@ -17,9 +31,12 @@ export default function AuditLog() {
         filters={[{ name: 'action', label: 'Action', options: ACTIONS }]}
         columns={[
           { key: 'created_at', label: 'When', render: (r) => dateTime(r.created_at) },
-          { key: 'actor', label: 'Who', render: (r) => r.actor?.name || t('System') },
+          { key: 'actor', label: 'Who', render: (r) => r.actor?.name || (r.action === 'login' ? r.object_repr : t('System')) },
           { key: 'action', label: 'Action', render: (r) => <Badge tone={TONE[r.action]}>{r.action}</Badge> },
-          { key: 'model', label: 'Record', render: (r) => <span><span className="block font-medium">{r.object_repr}</span><span className="text-xs text-ink-500">{r.model} #{r.object_id}</span></span> },
+          { key: 'model', label: 'Record', render: (r) => (r.action === 'login'
+            ? <span className="font-medium">{t('Sign-in')}</span>
+            : <span><span className="block font-medium">{r.object_repr}</span><span className="text-xs text-ink-500">{r.model} #{r.object_id}</span></span>) },
+          { key: 'summary', label: 'Details', render: (r) => <Summary row={r} t={t} /> },
         ]} />
       {viewing && (
         <Modal open onClose={() => setViewing(null)} title={`${viewing.action} · ${viewing.object_repr}`} size="lg">

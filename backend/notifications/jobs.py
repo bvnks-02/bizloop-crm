@@ -1,6 +1,6 @@
 import logging
 import re
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from django.conf import settings
 from django.db import IntegrityError, transaction
@@ -144,6 +144,14 @@ def daily_finance(now=None):
     except IntegrityError:
         return 0
     created = run_recurring(now.date())
+    if created:
+        from django.contrib.auth import get_user_model
+        from core.formatting import money
+        from core.roles import FINANCE_ROLES
+        from notifications.service import notify
+        body = '\n'.join(f'{p.recurring.name}: {money(p.amount)} ({p.due_date:%d/%m/%Y})' for p in created)
+        for u in get_user_model().objects.filter(is_active=True, profile__role__in=FINANCE_ROLES):
+            notify(u, 'Recurring expenses to confirm', body, Notification.Kind.FINANCE, '/finance/recurring')
     alerts = budget_status(only_alerts=True)
     if alerts:
         from django.contrib.auth import get_user_model
@@ -152,7 +160,7 @@ def daily_finance(now=None):
         body = '\n'.join(f'{a["category"]}: {a["spent"]} / {a["limit"]} DA ({a["percent"]}%)' for a in alerts)
         for u in get_user_model().objects.filter(is_active=True, profile__role__in=FINANCE_ROLES):
             notify(u, 'Budget alert', body, Notification.Kind.FINANCE, '/finance')
-    return created
+    return len(created)
 
 
 def tick():

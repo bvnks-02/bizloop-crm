@@ -7,9 +7,14 @@
     "dev": "vite",
     "build": "vite build",
     "lint": "eslint . --ext js,jsx --report-unused-disable-directives --max-warnings 0",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "check:format": "node scripts/check-format.mjs",
+    "check:i18n": "node scripts/check-i18n.mjs",
+    "check:guard": "node scripts/check-guard.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^5.3.0",
+    "@fontsource/space-grotesk": "^5.3.0",
     "@tanstack/react-query": "^5.107.1",
     "lucide-react": "^0.378.0",
     "react": "^18.2.0",

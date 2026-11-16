@@ -10,6 +10,28 @@ from django.utils import timezone
 from core.models import Branch
 
 User = settings.AUTH_USER_MODEL
+
+RECEIPT_TYPES = {  # extension stored -> leading bytes (audit B5-10: the type is read from the file, not its name)
+    'pdf': (b'%PDF-',),
+    'png': (b'\x89PNG\r\n\x1a\n',),
+    'jpg': (b'\xff\xd8\xff',),
+    'webp': (b'RIFF',),  # plus b'WEBP' at offset 8, checked in receipt_kind
+}
+
+
+def receipt_kind(head):
+    """The receipt extension matching the first bytes of the file, or None."""
+    for ext, magics in RECEIPT_TYPES.items():
+        if head.startswith(magics) and (ext != 'webp' or head[8:12] == b'WEBP'):
+            return ext
+    return None
+
+
+def receipt_path(instance, filename):
+    """receipts/YYYY/MM/<random>.<ext>: not guessable, and no client-chosen (e.g. Arabic) characters on disk."""
+    import uuid
+    ext = getattr(instance, '_receipt_ext', None) or filename.rsplit('.', 1)[-1].lower()[:5]
+    return timezone.now().strftime(f'receipts/%Y/%m/{uuid.uuid4().hex}.{ext}')
 MONEY = dict(max_digits=14, decimal_places=2)
 ZERO = Decimal('0.00')
 
@@ -79,14 +101,19 @@ class Transaction(models.Model):
                                  related_name='transactions')
     payment = models.OneToOneField('sales.Payment', null=True, blank=True, on_delete=models.PROTECT,
                                    related_name='transaction')
-    commission = models.OneToOneField('Commission', null=True, blank=True, on_delete=models.PROTECT,
-                                      related_name='transaction')
+    # A commission is paid in several payouts as the client pays (audit B5-03): one transaction per payout.
+    commission = models.ForeignKey('Commission', null=True, blank=True, on_delete=models.PROTECT,
+                                   related_name='transactions')
+    commission_payout = models.OneToOneField('CommissionPayout', null=True, blank=True, on_delete=models.PROTECT,
+                                             related_name='transaction')
+    refund = models.OneToOneField('sales.Refund', null=True, blank=True, on_delete=models.PROTECT,
+                                  related_name='transaction')
     recurring = models.ForeignKey('RecurringExpense', null=True, blank=True, on_delete=models.SET_NULL,
                                   related_name='transactions')
     transfer_pair = models.OneToOneField('self', null=True, blank=True, on_delete=models.PROTECT, related_name='+')
     partner = models.CharField(max_length=120, blank=True, help_text='Partner/founder for capital movements')
     description = models.CharField(max_length=255, blank=True)
-    receipt = models.FileField(upload_to='receipts/%Y/%m/', null=True, blank=True)
+    receipt = models.FileField(upload_to=receipt_path, null=True, blank=True)
     voided = models.BooleanField(default=False, db_index=True)
     void_reason = models.CharField(max_length=200, blank=True)
     voice_transcript = models.TextField(blank=True)
@@ -166,6 +193,33 @@ class RecurringExpense(models.Model):
             self.next_date = _safe_date(year, month, self.day_of_month or d.day)
 
 
+class RecurringProposal(models.Model):
+    """A recurring expense that fell due: nothing is posted until someone confirms it was paid (audit B5-05)."""
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'To confirm'
+        CONFIRMED = 'CONFIRMED', 'Confirmed'
+        SKIPPED = 'SKIPPED', 'Skipped'
+
+    recurring = models.ForeignKey(RecurringExpense, on_delete=models.CASCADE, related_name='proposals')
+    due_date = models.DateField()
+    amount = models.DecimalField(**MONEY)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    transaction = models.OneToOneField('Transaction', null=True, blank=True, on_delete=models.PROTECT,
+                                       related_name='recurring_proposal')
+    skipped_periods = models.PositiveSmallIntegerField(default=0, help_text='Older missed periods not proposed')
+    decided_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    decided_at = models.DateTimeField(null=True, blank=True)
+    note = models.CharField(max_length=200, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-due_date', '-id']
+        constraints = [models.UniqueConstraint(fields=['recurring', 'due_date'], name='uniq_recurring_period')]
+
+    def __str__(self):
+        return f'{self.recurring} · {self.due_date}'
+
+
 def _safe_date(year, month, day):
     import calendar
     return date(year, month, min(day, calendar.monthrange(year, month)[1]))
@@ -202,6 +256,10 @@ class Commission(models.Model):
     status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
     paid_at = models.DateField(null=True, blank=True)
     notes = models.CharField(max_length=255, blank=True)
+    created_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    approved_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    approved_at = models.DateTimeField(null=True, blank=True)
+    paid_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
@@ -209,3 +267,20 @@ class Commission(models.Model):
 
     def __str__(self):
         return f'{self.contributor} · {self.project}'
+
+
+class CommissionPayout(models.Model):
+    """One payment to a contributor against an approved commission (audit B5-03). Reversed, never deleted (B5-04)."""
+    commission = models.ForeignKey(Commission, on_delete=models.PROTECT, related_name='payouts')
+    amount = models.DecimalField(**MONEY)
+    date = models.DateField(default=timezone.localdate)
+    money_account = models.ForeignKey(MoneyAccount, on_delete=models.PROTECT, related_name='+')
+    paid_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    voided = models.BooleanField(default=False)
+    void_reason = models.CharField(max_length=200, blank=True)
+    voided_by = models.ForeignKey(User, null=True, blank=True, on_delete=models.SET_NULL, related_name='+')
+    voided_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['date', 'id']

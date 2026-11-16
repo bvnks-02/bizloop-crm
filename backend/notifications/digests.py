@@ -53,7 +53,7 @@ def personal_digest(user, slot_label, since):
     if by['BLOCKED']:
         parts.append('<b>Blocked</b>\n' + '\n'.join(f'⛔ {escape(t.title)}: {escape(t.blocker)}' for t in by['BLOCKED']))
     if by['DONE']:
-        parts.append(f'<b>Completed since last update</b>\n' + '\n'.join(f'✅ {escape(t.title)}' for t in by['DONE'][:10]))
+        parts.append('<b>Completed since last update</b>\n' + '\n'.join(f'✅ {escape(t.title)}' for t in by['DONE'][:10]))
     return '\n\n'.join(parts)
 
 

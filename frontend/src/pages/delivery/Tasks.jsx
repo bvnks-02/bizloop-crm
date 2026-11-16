@@ -29,13 +29,13 @@ export default function Tasks() {
   return (
     <>
       <PageHeader title={t('Tasks')} subtitle={t('Backlog → To Do → In Progress → Review → Done')}
-        actions={<>
-          {wide && <Tabs value={scope} onChange={setScope} tabs={[{ value: 'mine', label: 'Mine' }, { value: 'all', label: 'Team' }]} />}
-          {wide && scope === 'all' && <Select options={users} placeholder={`${t('Assignee')}: ${t('All')}`} value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-auto" />}
-          <Select options={BRANCHES} placeholder={`${t('Branch')}: ${t('All')}`} value={branch} onChange={(e) => setBranch(e.target.value)} className="w-auto" />
-          <Tabs value={view} onChange={setView} tabs={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'List' }]} />
-          <Button icon={Plus} onClick={() => quickAdd('task', { assignee: user?.id })}>{t('New task')}</Button>
-        </>} />
+        actions={<Button icon={Plus} onClick={() => quickAdd('task', { assignee: user?.id })}>{t('New task')}</Button>} />
+      <div className="mb-4 flex flex-wrap items-center gap-2">
+        {wide && <Tabs value={scope} onChange={setScope} tabs={[{ value: 'mine', label: 'Mine' }, { value: 'all', label: 'Team' }]} />}
+        {wide && scope === 'all' && <Select options={users} placeholder={`${t('Assignee')}: ${t('All')}`} value={assignee} onChange={(e) => setAssignee(e.target.value)} className="w-auto" />}
+        <Select options={BRANCHES} placeholder={`${t('Branch')}: ${t('All')}`} value={branch} onChange={(e) => setBranch(e.target.value)} className="w-auto" />
+        <Tabs value={view} onChange={setView} tabs={[{ value: 'board', label: 'Board' }, { value: 'list', label: 'List' }]} />
+      </div>
       {view === 'board' ? <TaskBoard params={params} /> : (
         <DataTable path="/tasks/" exportName="tasks" baseParams={{ ...params, status: search.get('status') || undefined }} rowLink={(r) => `/tasks/${r.id}`}
           filters={[{ name: 'status', label: 'Status', options: TASK_STATUSES }, { name: 'priority', label: 'Priority', options: PRIORITIES }]}

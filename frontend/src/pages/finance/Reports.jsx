@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { BarChart, HBar } from '../../components/Charts';
 import { Card, CardHeader, cx, Empty, Field, Input, Loading, PageHeader, Tabs } from '../../components/ui';
 import { BRANCHES, labelOf, LEAD_SOURCES } from '../../lib/choices';
-import { money } from '../../lib/format';
+import { money, monthLabel } from '../../lib/format';
 import { useItem } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 
@@ -55,18 +55,18 @@ export default function Reports() {
       {tab === 'pnl' && (pnl.isLoading ? <Loading /> : (
         <Card>
           <CardHeader title={`${t('Profit')}: ${money(pnl.data.data.totals.profit)}`} />
-          <div className="p-5"><BarChart data={pnl.data.data.months.map((m) => ({ ...m, label: m.month.slice(2) }))}
+          <div className="p-5"><BarChart data={pnl.data.data.months.map((m) => ({ ...m, label: monthLabel(m.month) }))}
             series={[{ key: 'income', label: t('Income'), color: '#10B981' }, { key: 'expense', label: t('Expenses'), color: '#F59E0B' }]} /></div>
           <Table head={[t('Month'), t('Income'), t('Expenses'), t('Profit')]}
-            rows={[...pnl.data.data.months.map((m) => [m.month, <Num key="i" v={m.income} />, <Num key="e" v={m.expense} />, <Num key="p" v={m.profit} sign />]),
+            rows={[...pnl.data.data.months.map((m) => [monthLabel(m.month), <Num key="i" v={m.income} />, <Num key="e" v={m.expense} />, <Num key="p" v={m.profit} sign />]),
               [<b key="t">{t('Total')}</b>, <Num key="i" v={pnl.data.data.totals.income} />, <Num key="e" v={pnl.data.data.totals.expense} />, <Num key="p" v={pnl.data.data.totals.profit} sign />]]} />
         </Card>
       ))}
       {tab === 'cash' && (cash.isLoading ? <Loading /> : (
         <Card>
-          <div className="p-5"><BarChart data={cash.data.data.map((m) => ({ ...m, label: m.month.slice(2) }))}
+          <div className="p-5"><BarChart data={cash.data.data.map((m) => ({ ...m, label: monthLabel(m.month) }))}
             series={[{ key: 'inflow', label: t('In'), color: '#7C3AED' }, { key: 'outflow', label: t('Out'), color: '#F59E0B' }]} /></div>
-          <Table head={[t('Month'), t('In'), t('Out'), t('Net')]} rows={cash.data.data.map((m) => [m.month, <Num key="i" v={m.inflow} />, <Num key="o" v={m.outflow} />, <Num key="n" v={m.net} sign />])} />
+          <Table head={[t('Month'), t('In'), t('Out'), t('Net')]} rows={cash.data.data.map((m) => [monthLabel(m.month), <Num key="i" v={m.inflow} />, <Num key="o" v={m.outflow} />, <Num key="n" v={m.net} sign />])} />
         </Card>
       ))}
       {tab === 'cats' && (cats.isLoading ? <Loading /> : (

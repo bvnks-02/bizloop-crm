@@ -12,6 +12,8 @@ CRM_WRITE_ROLES = FULL_ACCESS_ROLES | {Role.COO, Role.SALES, Role.CTO, Role.CMO,
 DELIVERY_GLOBAL_ROLES = FULL_ACCESS_ROLES | {Role.COO}
 DELIVERY_MANAGE_ROLES = FULL_ACCESS_ROLES | {Role.COO}
 BRANCH_HEAD_ROLES = set(HEAD_BRANCH)
+# Approving and paying commissions, moving capital and setting opening balances (decision D2, audit B5-01).
+PAYOUT_APPROVER_ROLES = {Role.CEO}
 
 
 def role_of(user):

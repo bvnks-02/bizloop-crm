@@ -48,6 +48,7 @@ INSTALLED_APPS = [
     'corsheaders',
     'rest_framework',
     'rest_framework_simplejwt',
+    'rest_framework_simplejwt.token_blacklist',  # logout and ended sessions (audit B1-04)
     'django_filters',
     'drf_spectacular',
     'core',
@@ -133,7 +134,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': [
-        'rest_framework_simplejwt.authentication.JWTAuthentication',
+        'core.authentication.SessionAwareJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
         'rest_framework.permissions.IsAuthenticated',
@@ -153,6 +154,12 @@ REST_FRAMEWORK = {
         'login': os.environ.get('THROTTLE_LOGIN', '10/minute'),
         'voice': os.environ.get('THROTTLE_VOICE', '60/hour'),
     },
+    # Client IP for throttling = the address our own nginx saw (audit B1-03). nginx appends it to
+    # X-Forwarded-For, so a client-sent header cannot pick its bucket. 1 = nginx is the edge; 2 = Caddy/another
+    # proxy in front of nginx (BEHIND_PROXY=1).
+    # Proxies in front of gunicorn: nginx (1), plus Caddy with the tls profile (2). The client address is read
+    # from that position in X-Forwarded-For, so a forged header cannot reset the login throttle (B1-03).
+    'NUM_PROXIES': int(os.environ.get('API_PROXY_DEPTH') or (2 if os.environ.get('BEHIND_PROXY') == '1' else 1)),
     'COERCE_DECIMAL_TO_STRING': True,
     'DATETIME_FORMAT': '%Y-%m-%dT%H:%M:%S%z',
 }
@@ -160,10 +167,16 @@ if DEBUG:
     REST_FRAMEWORK['DEFAULT_AUTHENTICATION_CLASSES'].append(
         'rest_framework.authentication.SessionAuthentication')
 
+# Failed sign-ins per username before the account is locked for LOGIN_LOCKOUT_MINUTES (counted in the
+# database, so it holds across gunicorn workers and IPs; audit B1-03).
+LOGIN_LOCKOUT_ATTEMPTS = int(os.environ.get('LOGIN_LOCKOUT_ATTEMPTS', '5'))
+LOGIN_LOCKOUT_MINUTES = int(os.environ.get('LOGIN_LOCKOUT_MINUTES', '15'))
+
 SIMPLE_JWT = {
     'ACCESS_TOKEN_LIFETIME': timedelta(minutes=int(os.environ.get('JWT_ACCESS_MINUTES', '30'))),
     'REFRESH_TOKEN_LIFETIME': timedelta(days=int(os.environ.get('JWT_REFRESH_DAYS', '14'))),
     'ROTATE_REFRESH_TOKENS': True,
+    'BLACKLIST_AFTER_ROTATION': True,
     'UPDATE_LAST_LOGIN': True,
 }
 
@@ -214,5 +227,4 @@ VOICE_STT_URL = os.environ.get('VOICE_STT_URL', '')        # whisper.cpp server,
 VOICE_LLM_URL = os.environ.get('VOICE_LLM_URL', '')        # llama.cpp server, e.g. http://llm:8080
 VOICE_TIMEOUT_SECONDS = int(os.environ.get('VOICE_TIMEOUT_SECONDS', '60'))
 USE_X_ACCEL_REDIRECT = env_bool('USE_X_ACCEL_REDIRECT', False)
-COMPANY_NAME = os.environ.get('COMPANY_NAME', 'Bizloop AI')
-COMPANY_DETAILS = os.environ.get('COMPANY_DETAILS', 'Algiers, Algeria')
+# Company identity lives in core.CompanySettings (edited in the app), not here (audit F8-01).

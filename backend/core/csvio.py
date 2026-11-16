@@ -5,7 +5,6 @@ import io
 
 from django.db import transaction
 from django.http import StreamingHttpResponse
-from rest_framework import serializers, status
 from rest_framework.decorators import action
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
@@ -32,10 +31,14 @@ def _cell(v):
 class CSVExportMixin:
     csv_fields = []
 
+    def get_csv_fields(self):
+        """Columns for the current user; override to hide restricted columns (export bypasses serializers)."""
+        return self.csv_fields
+
     @action(detail=False, methods=['get'], url_path='export')
     def export_csv(self, request):
         qs = self.filter_queryset(self.get_queryset())
-        fields = self.csv_fields
+        fields = self.get_csv_fields()
         writer = csv.writer(_Echo())
 
         def rows():

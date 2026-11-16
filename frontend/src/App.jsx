@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-route
 import Layout from './components/layout/Layout';
 import { Empty, Loading } from './components/ui';
 import { useAuth } from './lib/auth';
+import FirstPassword from './pages/FirstPassword';
 import Login from './pages/Login';
 
 // Route-level code splitting keeps the first load small (constitution VIII).
@@ -41,6 +42,8 @@ function RequireAuth({ children }) {
   const location = useLocation();
   if (loading) return <div className="flex min-h-screen items-center justify-center"><Loading /></div>;
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
+  // Someone else chose this password (new account or reset): nothing else answers until it is replaced.
+  if (user.profile?.must_change_password) return <FirstPassword />;
   return children;
 }
 

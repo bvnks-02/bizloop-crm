@@ -20,7 +20,7 @@ export const DEAL_STAGES = opts([['NEW', 'New inquiry'], ['CONTACTED', 'Contacte
 export const QUOTE_STATUSES = opts([['DRAFT', 'Draft'], ['SENT', 'Sent'], ['ACCEPTED', 'Accepted'],
   ['REJECTED', 'Rejected'], ['EXPIRED', 'Expired']]);
 export const INVOICE_STATUSES = opts([['DRAFT', 'Draft'], ['ISSUED', 'Issued'], ['PARTIAL', 'Partially paid'],
-  ['PAID', 'Paid'], ['VOID', 'Void']]);
+  ['PAID', 'Paid'], ['CREDITED', 'Credited'], ['VOID', 'Void']]);
 export const PAYMENT_METHODS = opts([['CASH', 'Cash'], ['BANK_TRANSFER', 'Bank transfer'], ['CCP', 'CCP / BaridiMob'],
   ['CHEQUE', 'Cheque'], ['CARD', 'Card'], ['OTHER', 'Other']]);
 export const PROJECT_STATUSES = opts([['PLANNED', 'Planned'], ['ACTIVE', 'Active'], ['ON_HOLD', 'On hold'],
@@ -48,7 +48,7 @@ export const STATUS_TONE = {
   NEW: 'violet', CONTACTED: 'blue', QUALIFIED: 'blue', CONVERTED: 'green', DISQUALIFIED: 'gray',
   BRIEF: 'blue', QUOTE_SENT: 'amber', NEGOTIATION: 'amber', WON: 'green', LOST: 'red',
   DRAFT: 'gray', SENT: 'blue', ACCEPTED: 'green', REJECTED: 'red', EXPIRED: 'gray',
-  ISSUED: 'blue', PARTIAL: 'amber', PAID: 'green', VOID: 'gray',
+  ISSUED: 'blue', PARTIAL: 'amber', PAID: 'green', CREDITED: 'violet', VOID: 'gray',
   PLANNED: 'gray', ACTIVE: 'violet', ON_HOLD: 'amber', DELIVERED: 'green', CANCELLED: 'gray',
   BACKLOG: 'gray', TODO: 'blue', IN_PROGRESS: 'violet', REVIEW: 'amber', BLOCKED: 'red', DONE: 'green',
   URGENT: 'red', HIGH: 'amber', NORMAL: 'green',

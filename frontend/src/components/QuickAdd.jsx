@@ -27,7 +27,7 @@ function ExpenseFields() {
     { name: 'category', label: 'Category', type: 'select', options: categories, required: true },
     { name: 'project', label: 'Project', type: 'remote', path: '/projects/' },
     { name: 'description', label: 'Description', span: 2 },
-    { name: 'receipt', label: 'Receipt', type: 'file', accept: 'image/*,application/pdf', span: 2 },
+    { name: 'receipt', label: 'Receipt', type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf', span: 2 },
   ];
 }
 

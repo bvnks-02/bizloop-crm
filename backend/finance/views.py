@@ -1,9 +1,14 @@
 import io
+from decimal import Decimal, InvalidOperation
 
+from django.db import transaction as db_transaction
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
-from rest_framework import serializers, status, viewsets
+from django.utils import timezone
+from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
+from rest_framework.exceptions import PermissionDenied
+from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,11 +16,14 @@ from rest_framework.views import APIView
 from core.audit import AuditLog, AuditMixin, record, snapshot
 from core.csvio import CSVExportMixin
 from core.permissions import FinancePermission, IsFinance
+from core.roles import PAYOUT_APPROVER_ROLES, has_role
 
 from . import services
-from .models import Budget, Category, Commission, MoneyAccount, RecurringExpense, Transaction, account_balances
+from .models import (Budget, Category, Commission, MoneyAccount, RecurringExpense, RecurringProposal, Transaction,
+                     account_balances)
 from .serializers import (BudgetSerializer, CategorySerializer, CommissionSerializer, MoneyAccountSerializer,
-                          RecurringExpenseSerializer, TransactionSerializer, TransferSerializer)
+                          ConfirmRecurringSerializer, RecurringExpenseSerializer, RecurringProposalSerializer,
+                          TransactionSerializer, TransferSerializer)
 
 
 class FinanceViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -32,6 +40,11 @@ class MoneyAccountViewSet(FinanceViewSet):
         data = self.get_serializer(self.filter_queryset(self.get_queryset()), many=True).data
         for row in data:
             row['balance'] = str(services.q2(balances.get(row['id'])))
+        return Response(data)
+
+    def retrieve(self, request, *args, **kwargs):
+        data = self.get_serializer(self.get_object()).data
+        data['balance'] = str(services.q2(account_balances().get(data['id'])))  # was null on retrieve (B5-13)
         return Response(data)
 
     def perform_destroy(self, instance):
@@ -80,6 +93,8 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
             return Response({'detail': 'Void the client payment instead.'}, status=400)
         if tx.commission_id:
             return Response({'detail': 'Commission payouts cannot be voided here.'}, status=400)
+        if tx.refund_id:
+            return Response({'detail': 'Client refunds cannot be voided here.'}, status=400)
         services.void_transaction(tx, reason)
         record(request.user, AuditLog.Action.VOID, tx, {'reason': reason})
         return Response(self.get_serializer(tx).data)
@@ -92,12 +107,17 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
             return Response(status=404)
         from django.conf import settings
         from django.http import FileResponse
+        from urllib.parse import quote
+        ext = tx.receipt.name.rsplit('.', 1)[-1].lower() if '.' in tx.receipt.name else 'bin'
+        filename = f'receipt-{tx.pk}.{ext}'
         if settings.USE_X_ACCEL_REDIRECT:
+            # Older uploads kept their original (possibly Arabic) names: percent-encode so nginx resolves them.
             resp = HttpResponse()
-            resp['X-Accel-Redirect'] = f'/protected-media/{tx.receipt.name}'
+            resp['X-Accel-Redirect'] = quote(f'/protected-media/{tx.receipt.name}')
             resp['Content-Type'] = ''
+            resp['Content-Disposition'] = f'inline; filename="{filename}"'
             return resp
-        return FileResponse(tx.receipt.open('rb'), filename=tx.receipt.name.rsplit('/', 1)[-1])
+        return FileResponse(tx.receipt.open('rb'), filename=filename)
 
     @action(detail=False, methods=['post'])
     def transfer(self, request):
@@ -121,7 +141,7 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
         ws.append(['Date', 'Kind', 'Amount (DA)', 'Signed (DA)', 'Account', 'Category', 'Branch', 'Project',
                    'Campaign', 'Partner', 'Description', 'Void', 'Void reason'])
         for t in self.filter_queryset(self.get_queryset()).iterator(chunk_size=500):
-            ws.append([t.date, t.get_kind_display(), float(t.amount), float(t.signed_amount), t.money_account.name,
+            ws.append([t.date, t.get_kind_display(), t.amount, t.signed_amount, t.money_account.name,  # Decimal, B5-13
                        t.category.name if t.category_id else '', t.branch, t.project.name if t.project_id else '',
                        t.campaign.name if t.campaign_id else '', t.partner, t.description, t.voided, t.void_reason])
         buf = io.BytesIO()
@@ -139,7 +159,42 @@ class RecurringExpenseViewSet(FinanceViewSet):
 
     @action(detail=False, methods=['post'])
     def run(self, request):
-        return Response({'created': services.run_recurring()})
+        return Response({'created': len(services.run_recurring())})
+
+
+class RecurringProposalViewSet(viewsets.ReadOnlyModelViewSet):
+    """Recurring expenses that fell due, waiting for someone to confirm they were paid (audit B5-05)."""
+    permission_classes = [FinancePermission]
+    serializer_class = RecurringProposalSerializer
+    queryset = RecurringProposal.objects.select_related('recurring__category', 'recurring__money_account',
+                                                        'decided_by')
+    filterset_fields = ['status', 'recurring']
+
+    @action(detail=True, methods=['post'])
+    def confirm(self, request, pk=None):
+        s = ConfirmRecurringSerializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        try:
+            proposal, tx = services.confirm_recurring(self.get_object(), request.user, amount=d.get('amount'),
+                                                      on_date=d.get('date'), money_account=d.get('money_account'))
+        except ValueError as e:
+            return Response({'detail': str(e)}, status=400)
+        record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
+        record(request.user, AuditLog.Action.UPDATE, proposal, {'status': ['PENDING', 'CONFIRMED']})
+        return Response(self.get_serializer(self.get_queryset().get(pk=proposal.pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def skip(self, request, pk=None):
+        note = (request.data.get('reason') or '').strip()
+        if not note:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        try:
+            proposal = services.skip_recurring(self.get_object(), request.user, note)
+        except ValueError as e:
+            return Response({'detail': str(e)}, status=400)
+        record(request.user, AuditLog.Action.UPDATE, proposal, {'status': ['PENDING', 'SKIPPED'], 'reason': note})
+        return Response(self.get_serializer(self.get_queryset().get(pk=proposal.pk)).data)
 
 
 class BudgetViewSet(FinanceViewSet):
@@ -158,7 +213,12 @@ class CommissionViewSet(FinanceViewSet):
     search_fields = ['project__name', 'contributor__first_name', 'contributor__username']
 
     def get_queryset(self):
-        return Commission.objects.select_related('project', 'contributor')
+        qs = (Commission.objects.select_related('project', 'contributor', 'approved_by')
+              .prefetch_related('payouts__money_account'))
+        return services.with_commission_bases(qs) if self.action in ('list', 'retrieve') else qs
+
+    def get_create_kwargs(self):
+        return {'created_by': self.request.user}
 
     def perform_create(self, serializer):
         super().perform_create(serializer)
@@ -173,23 +233,115 @@ class CommissionViewSet(FinanceViewSet):
         c.save(update_fields=['amount'])
 
     def perform_destroy(self, instance):
-        if instance.status == Commission.Status.PAID:
-            raise serializers.ValidationError('A paid commission cannot be deleted.')
+        if instance.status == Commission.Status.PAID or instance.payouts.exists():
+            raise serializers.ValidationError('A commission with payouts cannot be deleted; cancel it instead.')
         super().perform_destroy(instance)
+
+    def _check_approver(self, c):
+        """Only the CEO approves or pays, and never a commission of their own (decision D2)."""
+        if not has_role(self.request.user, PAYOUT_APPROVER_ROLES):
+            raise PermissionDenied('Only the CEO can approve or pay commissions.')
+        if c.contributor_id == self.request.user.pk:
+            raise PermissionDenied('Nobody can approve or pay their own commission.')
+
+    def _locked(self, pk):
+        return Commission.objects.select_for_update(of=('self',)).select_related('project', 'contributor').get(pk=pk)
+
+    @action(detail=True, methods=['post'])
+    def approve(self, request, pk=None):
+        self._check_approver(self.get_object())
+        with db_transaction.atomic():
+            c = self._locked(pk)
+            if c.status != Commission.Status.PENDING:
+                return Response({'detail': f'Only a pending commission can be approved (this one is '
+                                           f'{c.get_status_display().lower()}).'}, status=400)
+            c.amount = services.compute_commission_amount(c)
+            c.status = Commission.Status.APPROVED
+            c.approved_by = request.user
+            c.approved_at = timezone.now()
+            c.save(update_fields=['amount', 'status', 'approved_by', 'approved_at'])
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': ['PENDING', 'APPROVED'],
+                                                              'amount': str(c.amount)})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def cancel(self, request, pk=None):
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        with db_transaction.atomic():
+            c = self._locked(self.get_object().pk)
+            if c.status not in (Commission.Status.PENDING, Commission.Status.APPROVED):
+                return Response({'detail': 'Only a pending or approved commission can be cancelled.'}, status=400)
+            if c.payouts.filter(voided=False).exists():
+                return Response({'detail': 'This commission has payouts; reverse them before cancelling.'}, status=400)
+            if c.status == Commission.Status.APPROVED and not has_role(request.user, PAYOUT_APPROVER_ROLES):
+                raise PermissionDenied('Only the CEO can cancel an approved commission.')
+            before = c.status
+            c.status = Commission.Status.CANCELLED
+            c.save(update_fields=['status'])
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, 'CANCELLED'], 'reason': reason})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
     @action(detail=True, methods=['post'])
     def pay(self, request, pk=None):
-        c = self.get_object()
+        self._check_approver(self.get_object())
         account = get_object_or_404(MoneyAccount, pk=request.data.get('money_account'))
-        try:
-            tx = services.pay_commission(c, account, request.user)
-        except ValueError as e:
-            return Response({'detail': str(e)}, status=400)
-        record(request.user, AuditLog.Action.UPDATE, c, {'status': ['APPROVED', 'PAID'], 'amount': str(c.amount)})
-        record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
+        amount = request.data.get('amount') or None
+        if amount is not None:
+            try:
+                amount = Decimal(str(amount))
+            except (InvalidOperation, ValueError):
+                amount = None
+            if amount is None or not amount.is_finite():
+                return Response({'amount': 'Enter an amount.'}, status=400)
+        with db_transaction.atomic():
+            c = self._locked(pk)
+            before = c.status
+            try:
+                payout, tx = services.pay_commission(c, account, request.user, amount=amount)
+            except ValueError as e:
+                return Response({'detail': str(e)}, status=400)
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, c.status], 'payout': str(payout.amount)})
+            record(request.user, AuditLog.Action.CREATE, tx, snapshot(tx))
+        from core.formatting import money
         from notifications.service import notify
-        notify(c.contributor, f'Commission paid: {c.amount} DA', c.project.name, link='/profile')
-        return Response(self.get_serializer(c).data)
+        notify(c.contributor, f'Commission paid: {money(payout.amount)}', c.project.name, link='/profile')
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=['post'])
+    def reverse(self, request, pk=None):
+        """Reverse one payout (wrong account or amount): CEO only, reason required (audit B5-04)."""
+        self._check_approver(self.get_object())
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        with db_transaction.atomic():
+            c = self._locked(pk)
+            payout = c.payouts.select_for_update().filter(pk=request.data.get('payout')).first()
+            if payout is None:
+                return Response({'payout': 'Choose a payout of this commission.'}, status=400)
+            before = c.status
+            try:
+                services.reverse_payout(payout, request.user, reason)
+            except ValueError as e:
+                return Response({'detail': str(e)}, status=400)
+            record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, c.status], 'reversed_payout':
+                                                              [payout.pk, str(payout.amount)], 'reason': reason})
+            tx = Transaction.objects.get(commission_payout=payout)
+            record(request.user, AuditLog.Action.UPDATE, tx, {'voided': [False, True], 'reason': reason})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+
+class MyCommissionsView(APIView):
+    """Every signed-in person sees their own commissions and payouts, nobody else's (audit B5-02)."""
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        from .serializers import MyCommissionSerializer
+        qs = services.with_commission_bases(
+            Commission.objects.filter(contributor=request.user).select_related('project').prefetch_related('payouts'))
+        return Response(MyCommissionSerializer(qs, many=True).data)
 
 
 class ReportView(APIView):

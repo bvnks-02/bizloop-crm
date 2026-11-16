@@ -39,3 +39,13 @@ gh secret set VERCEL_TOKEN
 ```
 
 The project and team ids are in the workflow file (they are not secret).
+
+### Vercel API origin (repository variable `API_ORIGIN`)
+
+`/api` is proxied from Vercel to the VPS. The proxy target must be HTTPS (no plain-HTTP hop for tokens), and
+`vercel.json` keeps the placeholder `__API_ORIGIN__`, which `frontend/scripts/deploy-vercel.sh` fills in at build time.
+The Vercel deploy job is skipped until both the `VERCEL_TOKEN` secret and the `API_ORIGIN` variable exist:
+
+```bash
+gh variable set API_ORIGIN --body https://crm.example.dz
+```

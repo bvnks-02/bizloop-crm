@@ -1,24 +1,30 @@
+from datetime import timedelta
+
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q, Sum
+from django.db.models import Case, Count, DateField, F, IntegerField, Prefetch, Q, Sum, When
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
-from rest_framework import serializers, status, viewsets
+from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 
-from core.audit import AuditLog, AuditMixin, record, snapshot
+from core.audit import AuditLog, AuditMixin, audited_update, diff, record, snapshot
 from core.csvio import CSVExportMixin, CSVImportMixin
+from core.models import CompanySettings
 from core.permissions import CatalogPermission, FinancePermission, SalesPermission
 from core.scoping import check_branch_write, scope_sales
 from crmapp.models import Account, Contact
 from notifications.models import Notification
 from notifications.service import notify
 
-from .models import Campaign, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, Service
+from .models import (Campaign, CreditNote, Deal, Invoice, InvoiceLine, Lead, Payment, Quote, Refund,
+                     Service)
 from .pdf import render_document
-from .serializers import (CampaignSerializer, DealSerializer, InvoiceSerializer, LeadConvertSerializer,
-                          LeadSerializer, PaymentSerializer, QuoteSerializer, ServiceSerializer)
+from .services import buyer_block, issue_credit_note, record_payment, record_refund, seller_block
+from .serializers import (CampaignSerializer, CreditNoteSerializer, DealSerializer, InvoiceSerializer,
+                          LeadConvertSerializer, LeadSerializer, PaymentSerializer, QuoteSerializer, RefundSerializer,
+                          ServiceSerializer)
 
 
 class CampaignViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -194,7 +200,7 @@ class PDFMixin:
         doc = self.get_object()
         data = render_document(doc, self.pdf_kind)
         resp = HttpResponse(data, content_type='application/pdf')
-        resp['Content-Disposition'] = f'inline; filename="{doc.number}.pdf"'
+        resp['Content-Disposition'] = f'inline; filename="{doc.number or f"draft-{doc.pk}"}.pdf"'
         return resp
 
 
@@ -213,14 +219,27 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
 
     def after_save(self, instance, created, before):
         if instance.deal_id and instance.status == Quote.Status.SENT:
-            Deal.objects.filter(pk=instance.deal_id, stage__in=['NEW', 'CONTACTED', 'BRIEF']).update(
-                stage=Deal.Stage.QUOTE_SENT)
+            deal = Deal.objects.filter(pk=instance.deal_id, stage__in=['NEW', 'CONTACTED', 'BRIEF']).first()
+            if deal:
+                audited_update(self.request.user, deal, stage=Deal.Stage.QUOTE_SENT)
+
+    def perform_destroy(self, instance):
+        if instance.status != Quote.Status.DRAFT:
+            raise serializers.ValidationError('Only draft quotes can be deleted.')
+        super().perform_destroy(instance)
 
     @action(detail=True, methods=['post'], url_path='to-invoice')
     def to_invoice(self, request, pk=None):
-        quote = self.get_object()
+        self.get_object()  # permission + 404
         with transaction.atomic():
             from delivery.models import Project
+            quote = Quote.objects.select_for_update().get(pk=pk)
+            if quote.status not in (Quote.Status.SENT, Quote.Status.ACCEPTED):
+                return Response({'detail': 'Only a sent or accepted quote can be invoiced.'}, status=400)
+            existing = quote.invoices.exclude(status=Invoice.Status.VOID).first()
+            if existing:
+                return Response({'detail': f'This quote is already invoiced ({existing.number or "draft"}).',
+                                 'invoice': existing.pk}, status=400)
             project = Project.objects.filter(deal_id=quote.deal_id).first() if quote.deal_id else None
             inv = Invoice.objects.create(account=quote.account, contact=quote.contact, deal=quote.deal, quote=quote,
                                          project=project, discount=quote.discount, tax_rate=quote.tax_rate,
@@ -229,8 +248,10 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
                 InvoiceLine(invoice=inv, service=l.service, description=l.description, quantity=l.quantity,
                             unit_price=l.unit_price, position=l.position) for l in quote.lines.all()])
             inv.recalculate()
-            quote.status = Quote.Status.ACCEPTED
-            quote.save(update_fields=['status'])
+            if quote.status != Quote.Status.ACCEPTED:
+                record(request.user, AuditLog.Action.UPDATE, quote, {'status': [quote.status, 'ACCEPTED']})
+                quote.status = Quote.Status.ACCEPTED
+                quote.save(update_fields=['status'])
             record(request.user, AuditLog.Action.CREATE, inv, snapshot(inv))
         inv.refresh_from_db()
         return Response(InvoiceSerializer(inv, context={'request': request}).data, status=201)
@@ -244,11 +265,21 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
     filterset_fields = {'status': ['exact', 'in'], 'account': ['exact'], 'deal': ['exact'], 'project': ['exact'],
                         'issue_date': ['gte', 'lte'], 'due_date': ['lte']}
     csv_fields = ['id', 'number', 'account', 'status', 'issue_date', 'due_date', 'subtotal', 'discount', 'tax_rate',
-                  'total', 'amount_paid']
+                  'total', 'amount_credited', 'amount_paid']
 
     def get_queryset(self):
-        return Invoice.objects.select_related('account', 'contact', 'project').prefetch_related(
-            'lines', Prefetch('payments', queryset=Payment.objects.select_related('money_account', 'invoice')))
+        late = Q(Invoice.overdue_q())
+        qs = Invoice.objects.select_related('account', 'contact', 'project').prefetch_related(
+            'lines', 'credit_notes',
+            Prefetch('payments', queryset=Payment.objects.select_related('money_account', 'invoice')),
+            Prefetch('refunds', queryset=Refund.objects.select_related('money_account', 'invoice')))
+        if self.request.query_params.get('overdue') in ('1', 'true'):
+            qs = qs.filter(late)
+        # Overdue invoices come first, the most overdue at the top; everything else keeps the usual order.
+        return qs.annotate(
+            is_late=Case(When(late, then=1), default=0, output_field=IntegerField()),
+            late_since=Case(When(late, then=F('due_date')), default=None, output_field=DateField()),
+        ).order_by('-is_late', 'late_since', '-issue_date', '-id')
 
     def get_create_kwargs(self):
         return {'created_by': self.request.user}
@@ -259,16 +290,49 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
         super().perform_destroy(instance)
 
     @action(detail=True, methods=['post'])
+    def issue(self, request, pk=None):
+        self.get_object()
+        with transaction.atomic():
+            inv = Invoice.objects.select_for_update().get(pk=pk)
+            if inv.status != Invoice.Status.DRAFT:
+                return Response({'detail': 'Only a draft invoice can be issued.'}, status=400)
+            if not inv.lines.exists() or inv.total <= 0:
+                return Response({'detail': 'An invoice needs at least one line and a total above zero.'},
+                                status=400)
+            # The date and number are fixed now, so the series stays in date order (audit B4-05).
+            before = snapshot(inv)
+            inv.status = Invoice.Status.ISSUED
+            inv.issue_date = timezone.localdate()
+            if not inv.due_date or inv.due_date < inv.issue_date:
+                inv.due_date = inv.issue_date + timedelta(days=CompanySettings.load().payment_terms_days)
+            inv.seller = seller_block(CompanySettings.load())
+            inv.buyer = buyer_block(inv.account)
+            inv.save(update_fields=['status', 'issue_date', 'due_date', 'number', 'seller', 'buyer'])
+            record(request.user, AuditLog.Action.UPDATE, inv, diff(before, snapshot(inv)))
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+    @action(detail=True, methods=['post'])
     def void(self, request, pk=None):
-        inv = self.get_object()
-        if inv.payments.filter(voided=False).exists():
-            return Response({'detail': 'Void its payments first.'}, status=400)
-        before = inv.status
-        inv.status = Invoice.Status.VOID
-        inv.save(update_fields=['status'])
-        record(request.user, AuditLog.Action.VOID, inv, {'status': [before, inv.status],
-                                                          'reason': request.data.get('reason', '')})
-        return Response(self.get_serializer(inv).data)
+        self.get_object()
+        reason = (request.data.get('reason') or '').strip()
+        if not reason:
+            return Response({'reason': 'A reason is required.'}, status=400)
+        with transaction.atomic():
+            inv = Invoice.objects.select_for_update().get(pk=pk)
+            if inv.status == Invoice.Status.DRAFT:
+                return Response({'detail': 'Delete the draft instead of voiding it.'}, status=400)
+            if inv.status == Invoice.Status.VOID:
+                return Response({'detail': 'Already void.'}, status=400)
+            if inv.payments.filter(voided=False).exists():
+                return Response({'detail': 'Void its payments first.'}, status=400)
+            if inv.credit_notes.filter(status=CreditNote.Status.ISSUED).exists():
+                return Response({'detail': 'This invoice has credit notes; credit the rest instead of voiding.'},
+                                status=400)
+            before = inv.status
+            inv.status = Invoice.Status.VOID
+            inv.save(update_fields=['status'])
+            record(request.user, AuditLog.Action.VOID, inv, {'status': [before, inv.status], 'reason': reason})
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
 
 class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
@@ -281,22 +345,8 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
     def get_queryset(self):
         return Payment.objects.select_related('invoice', 'money_account')
 
-    @transaction.atomic
     def perform_create(self, serializer):
-        from finance.models import Category, Transaction
-        invoice = Invoice.objects.select_for_update().get(pk=serializer.validated_data['invoice'].pk)
-        serializer.validated_data['invoice'] = invoice
-        payment = serializer.save(created_by=self.request.user)
-        category, _ = Category.objects.get_or_create(name='Client payments', kind=Category.Kind.INCOME)
-        branch = (invoice.project.branch if invoice.project_id else
-                  invoice.deal.branch if invoice.deal_id else 'GENERAL')
-        Transaction.objects.create(kind=Transaction.Kind.INCOME, amount=payment.amount, date=payment.date,
-                                   money_account=payment.money_account, category=category, branch=branch,
-                                   project=invoice.project, payment=payment, created_by=self.request.user,
-                                   campaign=invoice.deal.campaign if invoice.deal_id else None,
-                                   description=f'Payment {invoice.number} · {invoice.account.name}')
-        invoice.refresh_payment_status()
-        record(self.request.user, AuditLog.Action.CREATE, payment, snapshot(payment))
+        record_payment(serializer, self.request.user)
 
     @action(detail=True, methods=['post'])
     def void(self, request, pk=None):
@@ -307,11 +357,56 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
             payment = Payment.objects.select_for_update().get(pk=self.get_object().pk)
             if payment.voided:
                 return Response({'detail': 'Already void.'}, status=400)
+            inv = Invoice.objects.select_for_update(of=('self',)).get(pk=payment.invoice_id)
+            other = inv.payments.filter(voided=False).exclude(pk=payment.pk).aggregate(s=Sum('amount'))['s'] or 0
+            refunded = inv.refunds.filter(voided=False).aggregate(s=Sum('amount'))['s'] or 0
+            if other < refunded:
+                return Response({'detail': 'Part of this payment was refunded to the client; it cannot be voided.'},
+                                status=400)
             payment.voided = True
             payment.void_reason = reason
             payment.save(update_fields=['voided', 'void_reason'])
             from finance.models import Transaction
-            Transaction.objects.filter(payment=payment).update(voided=True, void_reason=reason)
+            for tx in Transaction.objects.filter(payment=payment, voided=False):
+                audited_update(request.user, tx, voided=True, void_reason=reason)
             payment.invoice.refresh_payment_status()
             record(request.user, AuditLog.Action.VOID, payment, {'reason': reason})
         return Response(self.get_serializer(payment).data)
+
+
+class CreditNoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
+    permission_classes = [FinancePermission]
+    serializer_class = CreditNoteSerializer
+    pdf_kind = 'Credit note'
+    search_fields = ['number', 'account__name', 'reason']
+    filterset_fields = ['status', 'invoice', 'account']
+
+    def get_queryset(self):
+        return CreditNote.objects.select_related('account', 'contact', 'invoice').prefetch_related('lines')
+
+    def get_create_kwargs(self):
+        return {'created_by': self.request.user}
+
+    def perform_destroy(self, instance):
+        if instance.status != CreditNote.Status.DRAFT:
+            raise serializers.ValidationError('An issued credit note is kept for the records.')
+        super().perform_destroy(instance)
+
+    @action(detail=True, methods=['post'])
+    def issue(self, request, pk=None):
+        issue_credit_note(self.get_object(), request.user)
+        return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
+
+
+class RefundViewSet(viewsets.ModelViewSet):
+    """Refunds are created and read; to undo one, record a payment (money moved twice is visible)."""
+    permission_classes = [FinancePermission]
+    serializer_class = RefundSerializer
+    filterset_fields = ['invoice', 'credit_note', 'money_account']
+    http_method_names = ['get', 'post', 'head', 'options']
+
+    def get_queryset(self):
+        return Refund.objects.select_related('invoice', 'money_account')
+
+    def perform_create(self, serializer):
+        record_refund(serializer, self.request.user)

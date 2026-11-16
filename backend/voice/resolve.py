@@ -1,12 +1,15 @@
 """Map extracted words (names) to database ids and build a form-ready draft."""
 
-from datetime import date, datetime
+from datetime import datetime
 
 from django.contrib.auth import get_user_model
 from django.db.models import Q
 from django.utils import timezone
 
+from core.models import Role
 from core.permissions import can_see_finance
+from core.roles import role_of
+from core.scoping import scope_projects
 
 User = get_user_model()
 
@@ -15,10 +18,11 @@ def _first(qs):
     return qs.values('id', 'name').first() if hasattr(qs.model, 'name') else None
 
 
-def _match_name(model, field, text, extra=None):
+def _match_name(model, field, text, extra=None, qs=None):
+    """Match inside `qs` (the user's scoped queryset) so names cannot be probed (audit B8-01)."""
     if not text:
         return None
-    qs = model.objects.all()
+    qs = model.objects.all() if qs is None else qs
     if extra:
         qs = qs.filter(**extra)
     exact = qs.filter(**{f'{field}__iexact': text.strip()}).values('id', field).first()
@@ -94,7 +98,7 @@ def build_draft(data, user):
         if acc:
             f['money_account'] = acc['id']
             m['money_account'] = acc
-        proj = _match_name(Project, 'name', data.get('project'))
+        proj = _match_name(Project, 'name', data.get('project'), qs=scope_projects(Project.objects.all(), user))
         if proj:
             f['project'] = proj['id']
             m['project'] = proj
@@ -124,7 +128,11 @@ def build_draft(data, user):
             q = Q(first_name__iexact=parts[0])
             if len(parts) > 1:
                 q &= Q(last_name__iexact=' '.join(parts[1:]))
-            c = Contact.objects.filter(q).first() or Contact.objects.filter(first_name__icontains=parts[0]).first()
+            contacts = Contact.objects.all()
+            if role_of(user) == Role.CONTRIBUTOR:
+                from crmapp.views import contributor_account_ids
+                contacts = contacts.filter(account_id__in=contributor_account_ids(user))
+            c = contacts.filter(q).first() or contacts.filter(first_name__icontains=parts[0]).first()
             if c:
                 f['contact'] = c.id
                 m['contact'] = {'id': c.id, 'label': str(c)}
@@ -138,7 +146,7 @@ def build_draft(data, user):
         who = _user(data.get('assignee'))
         f['assignee'] = who['id'] if who else user.id
         m['assignee'] = who or {'id': user.id, 'label': user.get_full_name() or user.username}
-        proj = _match_name(Project, 'name', data.get('project'))
+        proj = _match_name(Project, 'name', data.get('project'), qs=scope_projects(Project.objects.all(), user))
         if proj:
             f['project'] = proj['id']
             m['project'] = proj

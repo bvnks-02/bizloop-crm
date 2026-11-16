@@ -15,7 +15,7 @@ export default function Accounts() {
     <>
       <PageHeader title={t('Accounts')} subtitle={t('Client companies and organisations')}
         actions={can('crm_write') && <Button icon={Plus} onClick={() => quickAdd('account')}>{t('New account')}</Button>} />
-      <DataTable path="/accounts/" exportName="accounts" importable={can('crm_write')} searchPlaceholder="Search accounts…"
+      <DataTable path="/accounts/" exportName={can('crm_write') ? 'accounts' : undefined} importable={can('crm_write')} searchPlaceholder="Search accounts…"
         rowLink={(r) => `/accounts/${r.id}`}
         filters={[
           { name: 'industry', label: 'Industry', options: INDUSTRIES },
@@ -29,7 +29,7 @@ export default function Accounts() {
                 <span className="block text-xs text-ink-500">{r.city || r.email || ''}</span></span></span>) },
           { key: 'industry', label: 'Industry', hideOnMobile: true, render: (r) => (r.industry ? t(labelOf(INDUSTRIES, r.industry)) : '—') },
           { key: 'contacts_count', label: 'Contacts', hideOnMobile: true },
-          { key: 'open_deals_value', label: 'Open deals', hideOnMobile: true, render: (r) => (r.open_deals_value ? money(r.open_deals_value, { compact: true }) : '—') },
+          can('sales') && { key: 'open_deals_value', label: 'Open deals', hideOnMobile: true, render: (r) => (r.open_deals_value ? money(r.open_deals_value) : '—') },
           { key: 'last_activity', label: 'Last activity', hideOnMobile: true, render: (r) => relative(r.last_activity) },
           { key: 'isActive', label: 'Status', render: (r) => <Badge tone={r.isActive ? 'green' : 'gray'}>{t(r.isActive ? 'Active' : 'Inactive')}</Badge> },
         ]} />

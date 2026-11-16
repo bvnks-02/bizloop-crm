@@ -1,7 +1,8 @@
 import {
-  ACTIVITY_TYPES, BRANCHES, COMMISSION_BASES, COMMISSION_STATUSES, DEAL_STAGES, FREQUENCIES, INDUSTRIES,
+  ACTIVITY_TYPES, BRANCHES, COMMISSION_BASES, DEAL_STAGES, FREQUENCIES, INDUSTRIES,
   LEAD_SOURCES, LEAD_STATUSES, MONEY_ACCOUNT_KINDS, PRIORITIES, PROJECT_STATUSES, TASK_STATUSES,
 } from './choices';
+import { useAuth } from './auth';
 import { nameOption, useOptions, userOption } from './hooks';
 
 const contactLabel = (c) => c.full_name || c.email || `#${c.id}`;
@@ -9,6 +10,7 @@ const lookup = (r) => ({ value: r.id, label: r.status });
 
 // Field configurations for every create/edit form, with live option lists.
 export function useForms() {
+  const { can } = useAuth();
   const users = useOptions('/users/mini/', userOption);
   const services = useOptions('/services/', (s) => ({ value: s.id, label: s.name }), { is_active: true });
   const sources = useOptions('/contact-sources/', lookup);
@@ -27,6 +29,13 @@ export function useForms() {
       { name: 'owner', label: 'Owner', type: 'select', options: users },
       { name: 'isActive', label: 'Active', type: 'checkbox', default: true },
       { name: 'description', label: 'Description', type: 'textarea', span: 2 },
+      // Billing identity printed on quotes and invoices (audit B3-01); sales and finance only.
+      { name: 'legal_name', label: 'Legal name', span: 2, hint: 'If different from the name', show: () => can('sales') },
+      { name: 'nif', label: 'NIF', show: () => can('sales') },
+      { name: 'nis', label: 'NIS', show: () => can('sales') },
+      { name: 'rc', label: 'RC', show: () => can('sales') },
+      { name: 'ai', label: "Article d'imposition", show: () => can('sales') },
+      { name: 'billing_address', label: 'Billing address', type: 'textarea', rows: 2, span: 2, hint: 'Leave empty to use the address', show: () => can('sales') },
     ],
     contact: [
       { name: 'first_name', label: 'First name' },
@@ -110,10 +119,10 @@ export function useForms() {
       { name: 'status', label: 'Status', type: 'select', options: PROJECT_STATUSES, default: 'PLANNED', numeric: false, placeholder: false },
       { name: 'start_date', label: 'Start', type: 'date' },
       { name: 'due_date', label: 'Due date', type: 'date' },
-      { name: 'budget', label: 'Budget', type: 'money' },
+      { name: 'budget', label: 'Budget', type: 'money', show: () => can('sales') },
       { name: 'members', label: 'Team members', type: 'multiselect', options: users, hint: 'Ctrl/Cmd-click to pick several' },
       { name: 'description', label: 'Description', type: 'textarea', span: 2 },
-      { name: 'postmortem', label: 'Internal post-mortem', type: 'textarea', span: 2, hint: 'What happened, root cause, what changes' },
+      { name: 'postmortem', label: 'Internal post-mortem', type: 'textarea', span: 2, hint: 'What happened, root cause, what changes', show: () => can('sales') },
     ],
     task: [
       { name: 'title', label: 'Title', required: true, span: 2 },
@@ -132,7 +141,7 @@ export function useForms() {
     moneyAccount: [
       { name: 'name', label: 'Name', required: true },
       { name: 'kind', label: 'Type', type: 'select', options: MONEY_ACCOUNT_KINDS, default: 'CASH', numeric: false, placeholder: false },
-      { name: 'opening_balance', label: 'Opening balance', type: 'money', min: undefined },
+      { name: 'opening_balance', label: 'Opening balance', type: 'money', min: undefined, show: () => can('approve_payouts') },
       { name: 'is_active', label: 'Active', type: 'checkbox', default: true },
       { name: 'notes', label: 'Notes', span: 2 },
     ],
@@ -153,7 +162,6 @@ export function useForms() {
       { name: 'basis', label: 'Basis', type: 'select', options: COMMISSION_BASES, default: 'PERCENT_REVENUE', numeric: false, placeholder: false },
       { name: 'rate', label: 'Rate', type: 'percent', max: 100, show: (v) => v.basis !== 'FIXED' },
       { name: 'fixed_amount', label: 'Fixed amount', type: 'money', show: (v) => v.basis === 'FIXED' },
-      { name: 'status', label: 'Status', type: 'select', options: COMMISSION_STATUSES.filter((s) => s.value !== 'PAID'), default: 'PENDING', numeric: false, placeholder: false },
       { name: 'notes', label: 'Notes', span: 2 },
     ],
     users,

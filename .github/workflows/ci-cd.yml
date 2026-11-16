@@ -20,6 +20,15 @@ jobs:
     name: Backend tests
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: backend } }
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env: { POSTGRES_PASSWORD: ci, POSTGRES_DB: bizloop }
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      DATABASE_URL: postgres://postgres:ci@localhost:5432/bizloop
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -28,7 +37,8 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: sudo apt-get update -q && sudo apt-get install -y -q ffmpeg
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt ruff==0.15.22
+      - run: ruff check --select F --exclude migrations .
       - run: python manage.py check --deploy --fail-level ERROR
         env: { DJANGO_SECRET_KEY: ci-only-not-secret-0123456789abcdefghijklmnopqrstuvwxyz }
       - run: python manage.py makemigrations --check --dry-run
@@ -49,6 +59,9 @@ jobs:
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm run check:format
+      - run: npm run check:i18n
+      - run: npm run check:guard
       - run: npm run build
 
   deploy-vps:
@@ -104,14 +117,17 @@ jobs:
     runs-on: ubuntu-latest
     concurrency: { group: deploy-vercel, cancel-in-progress: false }
     env:
-      HAS_TOKEN: ${{ secrets.VERCEL_TOKEN != '' }}
+      # API_ORIGIN (repo variable) is the HTTPS origin of the VPS that /api is proxied to.
+      HAS_TOKEN: ${{ secrets.VERCEL_TOKEN != '' && vars.API_ORIGIN != '' }}
+      API_ORIGIN: ${{ vars.API_ORIGIN }}
+      GITHUB_CI_GREEN: '1'
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       VERCEL_ORG_ID: team_TJm14XycmCryfdQKV0Jb6z0w
       VERCEL_PROJECT_ID: prj_AM7qD8taU7sEY1VQmUzbqgIs5XbP
     steps:
       - name: Skip when the Vercel token is not configured
         if: env.HAS_TOKEN != 'true'
-        run: echo "::notice::VERCEL_TOKEN not set — skipping Vercel deploy (see docs/ci-cd.md)."
+        run: echo "::notice::VERCEL_TOKEN secret or API_ORIGIN variable not set — skipping Vercel deploy (see docs/ci-cd.md)."
       - uses: actions/checkout@v4
         if: env.HAS_TOKEN == 'true'
       - uses: actions/setup-node@v4

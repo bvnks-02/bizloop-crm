@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import date
 from decimal import Decimal
 
 from django.utils import timezone
@@ -7,7 +7,7 @@ from core.models import AuditLog, Role
 from crmapp.models import Account
 from delivery.models import Project
 from finance import services
-from finance.models import Category, Commission, MoneyAccount, RecurringExpense, Transaction
+from finance.models import Category, MoneyAccount, RecurringExpense, Transaction
 from sales.models import Campaign, Deal, Invoice, Lead, Service
 
 from .base import BizloopTestCase
@@ -46,14 +46,17 @@ class SalesFlowTests(BizloopTestCase):
         self.assertTrue(r.data['number'].startswith('Q-'))
         self.assertEqual(self.client.get(f'/api/quotes/{r.data["id"]}/pdf/').status_code, 200)
 
-        r = self.client.post(f'/api/quotes/{r.data["id"]}/to-invoice/')
+        quote_id = r.data['id']
+        self.assertEqual(self.client.post(f'/api/quotes/{quote_id}/to-invoice/').status_code, 400)  # draft quote
+        self.client.patch(f'/api/quotes/{quote_id}/', {'status': 'SENT'}, format='json')
+        r = self.client.post(f'/api/quotes/{quote_id}/to-invoice/')
         self.assertEqual(r.status_code, 201, r.data)
         inv_id = r.data['id']
         self.assertEqual(r.data['project'], project.pk)
         cash = MoneyAccount.objects.get(name='Cash box')
         r = self.client.post('/api/payments/', {'invoice': inv_id, 'amount': '10000.00', 'money_account': cash.pk})
         self.assertEqual(r.status_code, 400)  # draft invoices cannot take payments
-        self.client.patch(f'/api/invoices/{inv_id}/', {'status': 'ISSUED'}, format='json')
+        self.assertEqual(self.client.post(f'/api/invoices/{inv_id}/issue/').status_code, 200)
         r = self.client.post('/api/payments/', {'invoice': inv_id, 'amount': '10000.00', 'money_account': cash.pk})
         self.assertEqual(r.status_code, 201, r.data)
         inv = Invoice.objects.get(pk=inv_id)
@@ -79,8 +82,8 @@ class SalesFlowTests(BizloopTestCase):
 
     def test_invoice_numbers_are_sequential(self):
         acc = Account.objects.create(name='A')
-        a = Invoice.objects.create(account=acc)
-        b = Invoice.objects.create(account=acc)
+        a = Invoice.objects.create(account=acc, status='ISSUED')
+        b = Invoice.objects.create(account=acc, status='ISSUED')
         year = timezone.localdate().year
         self.assertEqual(a.number, f'INV-{year}-0001')
         self.assertEqual(b.number, f'INV-{year}-0002')
@@ -152,6 +155,7 @@ class FinanceTests(BizloopTestCase):
         self.assertEqual(r.status_code, 201, r.data)
         self.assertEqual(r.data['estimated_amount'], '20000.00')  # 25% of (100k - 20k)
         cid = r.data['id']
+        self.assertEqual(self.client.post(f'/api/finance/commissions/{cid}/approve/').status_code, 200)
         r = self.client.post(f'/api/finance/commissions/{cid}/pay/', {'money_account': self.bank.pk})
         self.assertEqual(r.status_code, 200, r.data)
         self.assertEqual(r.data['status'], 'PAID')
@@ -168,10 +172,12 @@ class FinanceTests(BizloopTestCase):
         rec = RecurringExpense.objects.create(name='VPS', amount=Decimal('4500'), category=self.hosting,
                                               money_account=self.bank, next_date=date(2026, 1, 31))
         created = services.run_recurring(date(2026, 3, 5))
-        self.assertEqual(created, 2)  # Jan 31, Feb 28
+        # Jan 31 and Feb 28 fell due: only the latest is proposed, nothing is posted (audit B5-05).
+        self.assertEqual([(p.due_date, p.skipped_periods) for p in created], [(date(2026, 2, 28), 1)])
+        self.assertFalse(Transaction.objects.filter(recurring=rec).exists())
         rec.refresh_from_db()
         self.assertEqual(rec.next_date, date(2026, 3, 31))
-        self.assertEqual(services.run_recurring(date(2026, 3, 5)), 0)
+        self.assertEqual(services.run_recurring(date(2026, 3, 5)), [])
 
     def test_pnl_runway_cac_budget(self):
         today = timezone.localdate()
@@ -206,7 +212,7 @@ class FinanceTests(BizloopTestCase):
             self.as_(Role.SALES)
             r = self.client.post('/api/finance/transactions/', {
                 'kind': 'EXPENSE', 'amount': '500', 'money_account': self.cash.pk, 'category': self.ads.pk,
-                'receipt': SimpleUploadedFile('r.png', b'\x89PNG fake', content_type='image/png')}, format='multipart')
+                'receipt': SimpleUploadedFile('فاتورة.png', b'\x89PNG\r\n\x1a\n fake', content_type='image/png')}, format='multipart')
             self.assertEqual(r.status_code, 201, r.data)
             url = '/api' + r.data['receipt']
             self.assertFalse(r.data['receipt'].startswith('/media'))
@@ -218,6 +224,31 @@ class FinanceTests(BizloopTestCase):
             r = self.client.post('/api/finance/transactions/', {'kind': 'EXPENSE', 'amount': '1', 'money_account': self.cash.pk,
                                                                 'category': self.ads.pk, 'receipt': bad}, format='multipart')
             self.assertEqual(r.status_code, 400)
+            # A renamed executable and an iPhone HEIC are refused by content, not by name.
+            for name, body in (('fake.png', b'MZ\x90\x00 not an image'), ('IMG_1.heic', b'\x00\x00\x00\x18ftypheic')):
+                r = self.client.post('/api/finance/transactions/', {
+                    'kind': 'EXPENSE', 'amount': '1', 'money_account': self.cash.pk, 'category': self.ads.pk,
+                    'receipt': SimpleUploadedFile(name, body)}, format='multipart')
+                self.assertEqual(r.status_code, 400, name)
+
+    def test_receipt_name_is_random_and_header_is_quoted(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from django.test import override_settings
+        import tempfile
+        with override_settings(MEDIA_ROOT=tempfile.mkdtemp()):
+            self.as_(Role.SALES)
+            r = self.client.post('/api/finance/transactions/', {
+                'kind': 'EXPENSE', 'amount': '500', 'money_account': self.cash.pk, 'category': self.ads.pk,
+                'receipt': SimpleUploadedFile('وصل.jpg', b'%PDF-1.4 really a pdf')}, format='multipart')
+            self.assertEqual(r.status_code, 201, r.data)
+            tx = Transaction.objects.get(pk=r.data['id'])
+            self.assertRegex(tx.receipt.name, r'^receipts/\d{4}/\d{2}/[0-9a-f]{32}\.pdf$')
+            tx.receipt.name = 'receipts/2026/01/وصل.jpg'  # an upload from before B5-10
+            tx.save(update_fields=['receipt'])
+            with override_settings(USE_X_ACCEL_REDIRECT=True):
+                resp = self.client.get(f'/api/finance/transactions/{tx.pk}/receipt/')
+            self.assertEqual(resp['X-Accel-Redirect'], '/protected-media/receipts/2026/01/%D9%88%D8%B5%D9%84.jpg')
+            self.assertIn(f'receipt-{tx.pk}.jpg', resp['Content-Disposition'])
 
     def test_reports_endpoints(self):
         self.as_(Role.SALES)

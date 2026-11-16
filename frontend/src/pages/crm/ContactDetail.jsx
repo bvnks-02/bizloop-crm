@@ -9,6 +9,7 @@ import { date, relative } from '../../lib/format';
 import { useForms } from '../../lib/forms';
 import { useItem } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import { Ltr } from '../../components/ui/Bidi';
 
 const waLink = (n) => `https://wa.me/${String(n).replace(/\D/g, '').replace(/^0/, '213')}`;
 
@@ -36,7 +37,7 @@ export default function ContactDetail() {
           <CardHeader title={t('Contact information')} action={<Badge tone={c.isActive ? 'green' : 'gray'}>{t(c.isActive ? 'Active' : 'Inactive')}</Badge>} />
           <div className="space-y-3 p-5 text-sm">
             {c.email && <a href={`mailto:${c.email}`} className="flex items-center gap-2 text-brand"><Mail size={15} />{c.email}</a>}
-            {c.phone && <a href={`tel:${c.phone}`} className="flex items-center gap-2"><Phone size={15} className="text-ink-400" />{c.phone}</a>}
+            {c.phone && <a href={`tel:${c.phone}`} className="flex items-center gap-2"><Phone size={15} className="text-ink-400" /><Ltr>{c.phone}</Ltr></a>}
             {(c.whatsapp || c.phone) && <a href={waLink(c.whatsapp || c.phone)} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-emerald-600"><MessageCircle size={15} />WhatsApp</a>}
             {c.instagram && <a href={`https://instagram.com/${c.instagram.replace('@', '')}`} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand"><Instagram size={15} />{c.instagram}</a>}
             <DescList items={[

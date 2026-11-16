@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { Badge, Button, Card, Empty, ErrorBox, Loading, PageHeader } from '../../components/ui';
 import { FormModal } from '../../components/ui/Form';
 import { CATEGORY_KINDS, labelOf, MONEY_ACCOUNT_KINDS } from '../../lib/choices';
-import { money } from '../../lib/format';
+import { money, sumMoney } from '../../lib/format';
 import { useForms } from '../../lib/forms';
 import { useList } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
@@ -16,7 +16,7 @@ export default function MoneyAccounts() {
   const [editing, setEditing] = useState(null);
   const [editingCat, setEditingCat] = useState(null);
   if (accounts.isLoading) return <Loading />;
-  const total = (accounts.data || []).reduce((s, a) => s + Number(a.balance || 0), 0);
+  const total = sumMoney((accounts.data || []).map((a) => a.balance));
   return (
     <div className="space-y-8">
       <PageHeader title={t('Money accounts')} subtitle={`${t('Total capital')}: ${money(total)}`}
@@ -27,7 +27,7 @@ export default function MoneyAccounts() {
           <Card key={a.id} className="cursor-pointer p-5 hover:border-brand/40" onClick={() => setEditing(a)}>
             <div className="flex items-start justify-between"><Badge tone="violet">{t(labelOf(MONEY_ACCOUNT_KINDS, a.kind))}</Badge>{!a.is_active && <Badge>{t('Inactive')}</Badge>}</div>
             <p className="mt-3 font-semibold">{a.name}</p>
-            <p className="mt-1 font-display text-2xl font-bold tabular-nums">{money(a.balance)}</p>
+            <p className={`mt-1 font-display text-2xl font-bold tabular-nums ${Number(a.balance) < 0 ? 'text-red-600 dark:text-red-400' : ''}`}>{money(a.balance)}</p>
             <p className="mt-1 text-xs text-ink-500">{t('Opening balance')}: {money(a.opening_balance)}</p>
           </Card>
         ))}

@@ -10,6 +10,7 @@ import { date, money, relative } from '../../lib/format';
 import { useForms } from '../../lib/forms';
 import { useItem, useList } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import { Ltr } from '../../components/ui/Bidi';
 
 export default function AccountDetail() {
   const { id } = useParams();
@@ -39,16 +40,36 @@ export default function AccountDetail() {
             <CardHeader title={t('Account information')} action={<Badge tone={a.isActive ? 'green' : 'gray'}>{t(a.isActive ? 'Active' : 'Inactive')}</Badge>} />
             <div className="space-y-3 p-5 text-sm">
               {a.email && <a href={`mailto:${a.email}`} className="flex items-center gap-2 text-brand"><Mail size={15} />{a.email}</a>}
-              {a.phone && <a href={`tel:${a.phone}`} className="flex items-center gap-2"><Phone size={15} className="text-ink-400" />{a.phone}</a>}
+              {a.phone && <a href={`tel:${a.phone}`} className="flex items-center gap-2"><Phone size={15} className="text-ink-400" /><Ltr>{a.phone}</Ltr></a>}
               {a.website && <a href={a.website} target="_blank" rel="noreferrer" className="flex items-center gap-2 text-brand"><Globe size={15} />{a.website}</a>}
               {(a.address || a.city) && <p className="flex items-center gap-2"><MapPin size={15} className="text-ink-400" />{[a.address, a.city].filter(Boolean).join(', ')}</p>}
               <DescList items={[
                 [t('Owner'), a.owner_detail?.name], [t('Created'), date(a.createdAt)],
-                [t('Last activity'), relative(a.last_activity)], [t('Open deals'), money(a.open_deals_value || 0)],
+                [t('Last activity'), relative(a.last_activity)], can('sales') && [t('Open deals'), money(a.open_deals_value || 0)],
               ]} />
+              {can('sales') && (a.legal_name || a.nif || a.nis || a.rc || a.ai || a.billing_address) && (
+                <div className="border-t border-ink-100 dark:border-ink-800 pt-3">
+                  <DescList items={[
+                    a.legal_name && [t('Legal name'), a.legal_name],
+                    a.nif && ['NIF', <span key="nif" dir="ltr">{a.nif}</span>], a.nis && ['NIS', <span key="nis" dir="ltr">{a.nis}</span>],
+                    a.rc && ['RC', <span key="rc" dir="ltr">{a.rc}</span>], a.ai && ["Article d'imposition", <span key="ai" dir="ltr">{a.ai}</span>],
+                    a.billing_address && [t('Billing address'), <span key="ba" className="whitespace-pre-line">{a.billing_address}</span>],
+                  ]} />
+                </div>
+              )}
               {a.description && <p className="whitespace-pre-line border-t border-ink-100 dark:border-ink-800 pt-3 text-ink-600 dark:text-ink-300">{a.description}</p>}
             </div>
           </Card>
+          {a.billing && (
+            <Card>
+              <CardHeader title={t('Money')} action={<Link to={`/invoices?account=${a.id}`} className="text-xs font-medium text-brand">{t('Invoices')}</Link>} />
+              <div className="p-5"><DescList items={[
+                [t('Invoiced'), money(a.billing.invoiced)], [t('Paid'), money(a.billing.paid)],
+                [t('Outstanding'), money(a.billing.outstanding)],
+                [t('Overdue'), Number(a.billing.overdue) > 0 ? <span key="od" className="font-semibold text-red-600 dark:text-red-400">{money(a.billing.overdue)}</span> : money(0)],
+              ]} /></div>
+            </Card>
+          )}
           <Card>
             <CardHeader title={`${t('Contacts')} (${contacts.data?.count ?? 0})`}
               action={can('crm_write') && <Button size="sm" variant="secondary" onClick={() => quickAdd('contact', { account: a.id, account_name: a.name })}>{t('Add')}</Button>} />

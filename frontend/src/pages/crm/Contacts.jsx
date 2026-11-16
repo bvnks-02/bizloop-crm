@@ -6,6 +6,7 @@ import { useAuth } from '../../lib/auth';
 import { relative } from '../../lib/format';
 import { useOptions } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import { Ltr } from '../../components/ui/Bidi';
 
 export default function Contacts() {
   const { t } = useI18n();
@@ -27,7 +28,7 @@ export default function Contacts() {
                 <span className="block text-xs text-ink-500">{r.job_title}</span></span></span>) },
           { key: 'account_name', label: 'Account', hideOnMobile: true, render: (r) => r.account_name || '—' },
           { key: 'email', label: 'Email', hideOnMobile: true, render: (r) => r.email || '—' },
-          { key: 'phone', label: 'Phone', render: (r) => r.phone || r.whatsapp || '—' },
+          { key: 'phone', label: 'Phone', render: (r) => <Ltr>{r.phone || r.whatsapp || '—'}</Ltr> },
           { key: 'last_activity', label: 'Last activity', hideOnMobile: true, render: (r) => relative(r.last_activity) },
           { key: 'isActive', label: 'Status', hideOnMobile: true, render: (r) => <Badge tone={r.isActive ? 'green' : 'gray'}>{t(r.isActive ? 'Active' : 'Inactive')}</Badge> },
         ]} />

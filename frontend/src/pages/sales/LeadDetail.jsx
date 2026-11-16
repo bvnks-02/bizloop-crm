@@ -11,6 +11,7 @@ import { dateTime, relative } from '../../lib/format';
 import { useForms } from '../../lib/forms';
 import { useItem } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
+import { Ltr } from '../../components/ui/Bidi';
 
 export default function LeadDetail() {
   const { id } = useParams();
@@ -39,7 +40,7 @@ export default function LeadDetail() {
           <CardHeader title={t('Lead details')} action={<StatusBadge value={l.status} list={LEAD_STATUSES} />} />
           <div className="p-5">
             <DescList items={[
-              [t('Phone'), l.phone ? <a href={`tel:${l.phone}`}>{l.phone}</a> : '—'], [t('Email'), l.email || '—'],
+              [t('Phone'), l.phone ? <a href={`tel:${l.phone}`}><Ltr>{l.phone}</Ltr></a> : '—'], [t('Email'), l.email || '—'],
               [t('Social handle'), l.handle || '—'], [t('Source'), <Badge key="s" tone="violet">{t(labelOf(LEAD_SOURCES, l.source))}</Badge>],
               [t('Campaign'), l.campaign_name], [t('Interested in'), l.interest_name], [t('Branch'), t(labelOf(BRANCHES, l.branch))],
               [t('Owner'), l.owner_detail?.name], [t('Next follow-up'), dateTime(l.next_follow_up)],

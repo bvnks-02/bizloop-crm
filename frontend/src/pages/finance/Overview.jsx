@@ -4,7 +4,7 @@ import { BarChart } from '../../components/Charts';
 import { useQuickAdd } from '../../components/QuickAdd';
 import { Button, Card, CardHeader, ErrorBox, Loading, PageHeader, ProgressBar, Stat } from '../../components/ui';
 import { labelOf, MONEY_ACCOUNT_KINDS } from '../../lib/choices';
-import { money } from '../../lib/format';
+import { money, monthLabel, number } from '../../lib/format';
 import { useItem } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 
@@ -16,7 +16,7 @@ export default function Overview() {
   if (summary.isLoading) return <Loading />;
   if (summary.error) return <ErrorBox error={summary.error} />;
   const s = summary.data.data;
-  const months = (pnl.data?.data.months || []).slice(-12).map((m) => ({ label: m.month.slice(2), income: m.income, expense: m.expense }));
+  const months = (pnl.data?.data.months || []).slice(-12).map((m) => ({ label: monthLabel(m.month), income: m.income, expense: m.expense }));
   return (
     <div className="space-y-6">
       <PageHeader title={t('Finance')} subtitle={t('Capital, cash and profitability — visible to the CEO and Sales only')}
@@ -26,12 +26,12 @@ export default function Overview() {
         <Stat label={t('Company capital')} value={money(s.capital, { compact: true })} icon={Landmark} sub={`${t('Invested')}: ${money(s.invested_capital, { compact: true })}`} />
         <Stat label={t('Income this month')} value={money(s.month_income, { compact: true })} icon={ArrowDownLeft} tone="green" />
         <Stat label={t('Expenses this month')} value={money(s.month_expense, { compact: true })} icon={ArrowUpRight} tone="red" />
-        <Stat label={t('Runway')} value={s.runway_months ? `${Number(s.runway_months).toFixed(1)} ${t('months')}` : Number(s.capital) > 0 ? '∞' : '—'}
+        <Stat label={t('Runway')} value={s.runway_months ? `${number(Number(s.runway_months).toFixed(1))} ${t('months')}` : Number(s.capital) > 0 ? '∞' : '—'}
           sub={`${t('Monthly burn')}: ${money(s.monthly_burn, { compact: true })}`} />
       </div>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={t('Earned to date')} value={money(s.earned_to_date, { compact: true })} tone={Number(s.earned_to_date) < 0 ? 'red' : 'green'} sub={t('Income − expenses, all time')} />
-        <Stat label={t('Receivable')} value={money(s.receivable, { compact: true })} sub={t('Unpaid invoices')} />
+        <Stat label={t('Receivable')} value={money(s.receivable, { compact: true })} sub={Number(s.receivable_overdue) > 0 ? `${t('of which overdue')} ${money(s.receivable_overdue, { compact: true })}` : t('Unpaid invoices')} />
         <Stat label={t('Pending commissions')} value={money(s.pending_commissions, { compact: true })} />
         <Stat label={t('Capital in / out')} value={`${money(s.capital_contributed, { compact: true })}`} sub={`${t('Withdrawn')}: ${money(s.capital_withdrawn, { compact: true })}`} />
       </div>

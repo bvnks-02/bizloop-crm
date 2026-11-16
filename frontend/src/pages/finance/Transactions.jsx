@@ -6,11 +6,13 @@ import { FormModal } from '../../components/ui/Form';
 import { api, download } from '../../lib/api';
 import { BRANCHES, labelOf, TX_KINDS } from '../../lib/choices';
 import { date, money, today } from '../../lib/format';
+import { useAuth } from '../../lib/auth';
 import { useOptions, useSave } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 
 export default function Transactions() {
   const { t } = useI18n();
+  const { can } = useAuth();
   const toast = useToast();
   const [creating, setCreating] = useState(false);
   const [transfer, setTransfer] = useState(false);
@@ -21,7 +23,7 @@ export default function Transactions() {
   const voidTx = useSave(({ id, reason: r }) => api.post(`/finance/transactions/${id}/void/`, { reason: r }), ['/finance', '/dashboard']);
 
   const fields = [
-    { name: 'kind', label: 'Type', type: 'select', options: TX_KINDS.filter((k) => !k.value.startsWith('TRANSFER')), default: 'EXPENSE', numeric: false, placeholder: false },
+    { name: 'kind', label: 'Type', type: 'select', options: TX_KINDS.filter((k) => !k.value.startsWith('TRANSFER') && (can('approve_payouts') || !k.value.startsWith('CAPITAL'))), default: 'EXPENSE', numeric: false, placeholder: false },
     { name: 'amount', label: 'Amount', type: 'money', required: true },
     { name: 'date', label: 'Date', type: 'date', required: true, default: today() },
     { name: 'money_account', label: 'Account', type: 'select', options: accounts, required: true },
@@ -32,7 +34,7 @@ export default function Transactions() {
     { name: 'project', label: 'Project', type: 'remote', path: '/projects/' },
     { name: 'campaign', label: 'Campaign', type: 'remote', path: '/campaigns/', show: (v) => v.kind === 'EXPENSE', hint: 'Link ad spend to measure cost per client' },
     { name: 'description', label: 'Description', span: 2 },
-    { name: 'receipt', label: 'Receipt', type: 'file', accept: 'image/*,application/pdf', span: 2 },
+    { name: 'receipt', label: 'Receipt', type: 'file', accept: 'image/jpeg,image/png,image/webp,application/pdf', span: 2 },
   ];
 
   return (

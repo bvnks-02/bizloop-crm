@@ -136,6 +136,12 @@ export function FormModal({ open, onClose, title, fields, initial, path, invalid
   const editing = Boolean(initial?.id);
   const save = useSave(async () => {
     let { data, hasFile } = serialize(fields, values, { editing });
+    if (editing && !transform) {
+      // Send only what this person changed, so saving never overwrites someone else's edit of another field (audit F1-08).
+      const before = serialize(fields, initialValues(fields, initial), { editing }).data;
+      data = Object.fromEntries(Object.entries(data).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(before[k])));
+      if (!hasFile && Object.keys(data).length === 0) return initial;
+    }
     if (transform) data = transform(data, values);
     let body = data;
     if (hasFile) {

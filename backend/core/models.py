@@ -55,6 +55,11 @@ class Profile(models.Model):
     notify_telegram = models.BooleanField(default=True)
     telegram_chat_id = models.CharField(max_length=40, blank=True)
     telegram_link_code = models.CharField(max_length=20, default=new_link_code, unique=True)
+    # Set when someone else chose the password (new account, reset); the person must pick their own (B2-04).
+    must_change_password = models.BooleanField(default=False)
+    # Every token carries the version it was issued under; bumping it (password change, deactivation,
+    # "sign out everywhere") refuses all earlier tokens, access tokens included (B1-04).
+    session_version = models.PositiveIntegerField(default=0, editable=False)
 
     def __str__(self):
         return f'{self.user.get_username()} ({self.role})'
@@ -87,3 +92,61 @@ class AuditLog(models.Model):
 
     def __str__(self):
         return f'{self.action} {self.model}#{self.object_id}'
+
+
+class CompanySettings(models.Model):
+    """The company's own identity and document defaults (audit F8-01, B4-07). One row, edited by the CEO.
+
+    Nothing about the company lives in env or code: PDFs and new quotes/invoices read from here.
+    Legal mentions depend on the tax regime (decision D4, to confirm with the accountant), so they are data.
+    """
+    class DocLanguage(models.TextChoices):
+        FR = 'fr', 'Français'
+        AR = 'ar', 'العربية'
+        EN = 'en', 'English'
+
+    PREFIX_HELP = 'Capital letters only, e.g. FAC. Changing it affects documents issued afterwards.'
+
+    legal_name = models.CharField(max_length=200, default='Bizloop AI')
+    trade_name = models.CharField(max_length=200, blank=True)
+    legal_form = models.CharField(max_length=40, blank=True, help_text='SARL, EURL, SPA, personne physique…')
+    capital = models.CharField(max_length=60, blank=True, help_text='Share capital as printed, e.g. 100 000,00 DA')
+    address = models.TextField(blank=True)
+    phone = models.CharField(max_length=40, blank=True)
+    email = models.EmailField(blank=True)
+    website = models.CharField(max_length=120, blank=True)
+    nif = models.CharField('NIF', max_length=30, blank=True)
+    nis = models.CharField('NIS', max_length=30, blank=True)
+    rc = models.CharField('RC', max_length=40, blank=True)
+    ai = models.CharField('Article d\'imposition', max_length=30, blank=True)
+    bank_name = models.CharField(max_length=120, blank=True)
+    rib = models.CharField('RIB', max_length=40, blank=True)
+    ccp = models.CharField('CCP', max_length=40, blank=True)
+    logo = models.ImageField(upload_to='company/', null=True, blank=True)
+    default_tax_rate = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    tax_exemption_text = models.CharField(max_length=255, blank=True,
+                                          help_text='Printed when an invoice has no tax, e.g. the exemption article')
+    payment_terms_days = models.PositiveSmallIntegerField(default=30)
+    quote_validity_days = models.PositiveSmallIntegerField(default=30)
+    legal_footer = models.TextField(blank=True)
+    document_language = models.CharField(max_length=2, choices=DocLanguage.choices, default=DocLanguage.FR)
+    invoice_prefix = models.CharField(max_length=6, default='INV', help_text=PREFIX_HELP)
+    quote_prefix = models.CharField(max_length=6, default='Q', help_text=PREFIX_HELP)
+    credit_note_prefix = models.CharField(max_length=6, default='AV', help_text=PREFIX_HELP)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = 'company settings'
+        verbose_name_plural = 'company settings'
+
+    def __str__(self):
+        return self.legal_name
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def load(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj

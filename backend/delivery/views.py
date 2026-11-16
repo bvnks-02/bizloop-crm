@@ -1,5 +1,5 @@
 from django.db.models import Count, Q
-from rest_framework import permissions, serializers, viewsets
+from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
@@ -8,12 +8,12 @@ from core.audit import AuditMixin
 from core.csvio import CSVExportMixin
 from core.models import Role
 from core.permissions import can_see_finance
-from core.roles import DELIVERY_MANAGE_ROLES, has_role, head_branch_of, is_ceo, role_of
+from core.roles import DELIVERY_MANAGE_ROLES, SALES_READ_ROLES, has_role, head_branch_of, is_ceo
 from core.scoping import scope_projects, scope_tasks
 from notifications.models import Notification
 from notifications.service import notify
 
-from .models import ChecklistItem, Project, Task, TaskComment
+from .models import ChecklistItem, Project, Task
 from .serializers import ChecklistItemSerializer, ProjectSerializer, TaskCommentSerializer, TaskSerializer
 
 ASSIGNEE_FIELDS = {'status', 'progress', 'blocker', 'links', 'description', 'position'}
@@ -45,6 +45,11 @@ class ProjectViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
             tasks_done=Count('tasks', filter=Q(tasks__status='DONE'), distinct=True),
             tasks_blocked=Count('tasks', filter=Q(tasks__status='BLOCKED'), distinct=True))
         return scope_projects(qs, self.request.user)
+
+    def get_csv_fields(self):
+        if has_role(self.request.user, SALES_READ_ROLES):
+            return self.csv_fields
+        return [f for f in self.csv_fields if f not in ProjectSerializer.MONEY_FIELDS]
 
     def get_create_kwargs(self):
         kw = {'created_by': self.request.user}

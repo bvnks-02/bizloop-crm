@@ -23,6 +23,24 @@ export default function Dashboard() {
     <div className="space-y-6">
       <PageHeader title={`${t(greet)}, ${user?.first_name || user?.name}`} subtitle={t("Here's what needs your attention today.")} />
 
+      {/* Money first for roles that see it; personal work first for everyone else (audit 3.2). */}
+      <div className="flex flex-col gap-6">
+      <div className={d.finance ? 'order-1 empty:hidden' : 'order-3 empty:hidden'}>
+      {d.finance && (
+        <div className="grid grid-cols-2 gap-4 lg:grid-cols-5">
+          <Stat label={t('Capital')} value={money(d.finance.capital, { compact: true })} icon={CircleDollarSign} onClick={() => navigate('/finance')} />
+          <Stat label={t('Income this month')} value={money(d.finance.month_income, { compact: true })} tone="green" />
+          <Stat label={t('Expenses this month')} value={money(d.finance.month_expense, { compact: true })} tone="red" />
+          <Stat label={t('Receivable')} value={money(d.finance.receivable, { compact: true })} icon={AlertTriangle}
+            sub={Number(d.finance.receivable_overdue) > 0 ? `${money(d.finance.receivable_overdue, { compact: true })} ${t('overdue')}` : t('Unpaid invoices')}
+            tone={Number(d.finance.receivable_overdue) > 0 ? 'red' : undefined} onClick={() => navigate('/invoices?overdue=1')} />
+          <Stat label={t('Runway')} value={d.finance.runway_months ? `${number(Number(d.finance.runway_months).toFixed(1))} ${t('months')}` : Number(d.finance.capital) > 0 ? '∞' : '—'}
+            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : d.finance.runway_months ? undefined : t('No net spending')} />
+        </div>
+      )}
+
+      </div>
+      <div className={d.finance ? 'order-2 empty:hidden' : 'order-1 empty:hidden'}>
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Stat label={t('My open tasks')} value={number(d.my_tasks.open)} icon={ClipboardList}
           sub={`${d.my_tasks.due_today} ${t('due today')} · ${d.my_tasks.overdue} ${t('overdue')}`}
@@ -32,59 +50,15 @@ export default function Dashboard() {
         {d.sales && <Stat label={t('Pipeline value')} value={money(d.sales.pipeline_value, { compact: true })} icon={Handshake}
           sub={`${d.sales.open_deals} ${t('open deals')}`} onClick={() => navigate('/deals')} />}
         {d.sales && <Stat label={t('Won this month')} value={money(d.sales.won_value_this_month, { compact: true })} icon={TrendingUp}
-          sub={`${d.sales.won_this_month} ${t('deals')} · ${t('win rate')} ${d.sales.win_rate_90d ?? '—'}%`} tone="green" />}
+          sub={`${d.sales.won_this_month} ${t(d.sales.won_this_month === 1 ? 'deal' : 'deals')} · ${t('win rate')} ${d.sales.win_rate_90d ?? '—'}%`} tone="green" />}
         {!d.sales && d.counts && <Stat label={t('Accounts')} value={number(d.counts.accounts.total)} icon={Building2}
           sub={`+${d.counts.accounts.this_month} ${t('this month')}`} onClick={() => navigate('/accounts')} />}
         {!d.sales && d.counts && <Stat label={t('Contacts')} value={number(d.counts.contacts.total)} icon={UserRound}
           sub={`+${d.counts.contacts.this_month} ${t('this month')}`} onClick={() => navigate('/contacts')} />}
       </div>
 
-      {d.finance && (
-        <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-          <Stat label={t('Capital')} value={money(d.finance.capital, { compact: true })} icon={CircleDollarSign} onClick={() => navigate('/finance')} />
-          <Stat label={t('Income this month')} value={money(d.finance.month_income, { compact: true })} tone="green" />
-          <Stat label={t('Expenses this month')} value={money(d.finance.month_expense, { compact: true })} tone="red" />
-          <Stat label={t('Runway')} value={d.finance.runway_months ? `${Number(d.finance.runway_months).toFixed(1)} ${t('months')}` : Number(d.finance.capital) > 0 ? '∞' : '—'}
-            sub={d.finance.budget_alerts ? `${d.finance.budget_alerts} ${t('budget alerts')}` : `${t('Receivable')}: ${money(d.finance.receivable, { compact: true })}`} />
-        </div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-3">
-        <Card className="lg:col-span-2">
-          <CardHeader title={t('My tasks')} action={<Link to="/tasks" className="text-xs font-semibold text-brand">{t('View all')}</Link>} />
-          {d.my_tasks.top.length === 0 ? <Empty title={t('No open tasks. Nice!')} /> : (
-            <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-              {d.my_tasks.top.map((task) => (
-                <li key={task.id}>
-                  <Link to={`/tasks/${task.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-ink-50 dark:hover:bg-ink-800/50">
-                    <span className="min-w-0">
-                      <span className="block truncate text-sm font-medium">{task.title}</span>
-                      <span className="block text-xs text-ink-500">{task.project || t('Personal')}{task.due_at && ` · ${relative(task.due_at)}`}</span>
-                    </span>
-                    <span className="flex shrink-0 gap-1.5"><StatusBadge value={task.priority} list={PRIORITIES} /><StatusBadge value={task.status} list={TASK_STATUSES} /></span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
-        <Card>
-          <CardHeader title={t('Follow-ups this week')} />
-          {d.follow_ups.length === 0 ? <Empty /> : (
-            <ul className="divide-y divide-ink-100 dark:divide-ink-800">
-              {d.follow_ups.map((f) => (
-                <li key={f.id}>
-                  <Link to={`/activities/${f.id}`} className="block px-5 py-3 hover:bg-ink-50 dark:hover:bg-ink-800/50">
-                    <span className="block text-sm font-medium">{f.title}</span>
-                    <span className="block text-xs text-ink-500">{f.contact} · {relative(f.due_at)}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Card>
       </div>
-
+      <div className={d.finance ? 'order-3 empty:hidden' : 'order-4 empty:hidden'}>
       {d.sales && (
         <div className="grid gap-6 lg:grid-cols-2">
           <Card>
@@ -108,6 +82,8 @@ export default function Dashboard() {
         </div>
       )}
 
+      </div>
+      <div className={d.finance ? 'order-4 empty:hidden' : 'order-5 empty:hidden'}>
       {d.team_tasks && (
         <Card>
           <CardHeader title={t('Team execution')} />
@@ -122,6 +98,48 @@ export default function Dashboard() {
           </div>
         </Card>
       )}
+      </div>
+      <div className={d.finance ? 'order-5 empty:hidden' : 'order-2 empty:hidden'}>
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Card className="lg:col-span-2">
+          <CardHeader title={t('My tasks')} action={<Link to="/tasks" className="text-xs font-semibold text-brand">{t('View all')}</Link>} />
+          {d.my_tasks.top.length === 0 ? <Empty title={t('No open tasks. Nice!')} /> : (
+            <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+              {d.my_tasks.top.map((task) => (
+                <li key={task.id}>
+                  <Link to={`/tasks/${task.id}`} className="flex items-center justify-between gap-3 px-5 py-3 hover:bg-ink-50 dark:hover:bg-ink-800/50">
+                    <span className="min-w-0">
+                      <span className="block truncate text-sm font-medium">{task.title}</span>
+                      <span className="block text-xs text-ink-500">{task.project || t('Personal')}{task.due_at && ` · ${relative(task.due_at)}`}</span>
+                    </span>
+                    <span className="flex shrink-0 gap-1.5"><StatusBadge value={task.priority} list={PRIORITIES} /><StatusBadge value={task.status} list={TASK_STATUSES} /></span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        {(d.sales || d.follow_ups.length > 0) && (
+        <Card>
+          <CardHeader title={t('Follow-ups this week')} />
+          {d.follow_ups.length === 0 ? <Empty /> : (
+            <ul className="divide-y divide-ink-100 dark:divide-ink-800">
+              {d.follow_ups.map((f) => (
+                <li key={f.id}>
+                  <Link to={`/activities/${f.id}`} className="block px-5 py-3 hover:bg-ink-50 dark:hover:bg-ink-800/50">
+                    <span className="block text-sm font-medium">{f.title}</span>
+                    <span className="block text-xs text-ink-500">{f.contact} · {relative(f.due_at)}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Card>
+        )}
+      </div>
+
+      </div>
+      </div>
     </div>
   );
 }

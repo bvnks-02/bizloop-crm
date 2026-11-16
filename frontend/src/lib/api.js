@@ -105,6 +105,17 @@ export const api = {
   del: (p) => request(p, { method: 'DELETE' }),
 };
 
+// Ends this device's session on the server (or every session with `everywhere`), then forgets the tokens.
+// Best effort: a network failure still signs out locally.
+export async function signOut({ everywhere = false } = {}) {
+  const refresh = store.get(REFRESH);
+  try {
+    if (everywhere) await request('/auth/logout/', { method: 'POST', body: { everywhere: true }, retry: false });
+    else if (refresh) await request('/auth/logout/', { method: 'POST', body: { refresh }, retry: false });
+  } catch { /* already signed out on the server */ }
+  clearTokens();
+}
+
 export async function login(username, password) {
   const r = await fetch(`${BASE}/auth/login/`, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ username, password }),

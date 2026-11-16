@@ -28,7 +28,26 @@ Moving data from the old SQLite install: `./scripts/import-sqlite.sh /path/to/db
 
 - App (HTTPS): https://bizloop-crm.vercel.app — web app on Vercel, `/api` proxied to the VPS
 - VPS: `/opt/bizloop-crm`, reachable at http://app.alpha.openscaler.net:9185 (provider forwards 9185 → 80)
-- Redeploy the web app: `frontend/scripts/deploy-vercel.sh` · update the VPS: rsync the repo, then `docker compose -f docker-compose.prod.yml --profile voice up -d --build` in `backend/`
+- Redeploy the web app: `API_ORIGIN=https://<vps-domain> frontend/scripts/deploy-vercel.sh` (refuses an `http://` origin) · update the VPS: rsync the repo, then `docker compose -f docker-compose.prod.yml --profile voice up -d --build` in `backend/`
+
+### Moving to HTTPS on the VPS (audit step 0.2, not done yet)
+
+The plain-HTTP port 9185 carries logins and tokens between Vercel and the VPS. Target (decision D3): serve
+everything from the VPS behind Caddy.
+
+1. Point a domain (A record) at the VPS; open 80 and 443; ask the provider to drop the 9185 forward.
+2. In `backend/.env`: `DOMAIN=<domain>`, `HTTP_BIND=127.0.0.1`, `HTTP_PORT=8080`, `BEHIND_PROXY=1`,
+   `APP_PUBLIC_URL=https://<domain>`, `DJANGO_ALLOWED_HOSTS=<domain>`,
+   `DJANGO_CSRF_TRUSTED_ORIGINS=https://<domain>`, `DJANGO_SECURE_SSL_REDIRECT=1`, `DJANGO_HSTS_SECONDS=31536000`
+   (`scripts/init-env.sh <domain>` writes the same values on a fresh install).
+3. `docker compose -f docker-compose.prod.yml --profile tls --profile voice up -d --build`.
+4. Check: `curl -sI http://<domain>` answers 308 to HTTPS; `docker compose exec api python manage.py check --deploy`
+   shows no `bizloop.W001`; a Telegram link opens on `https://`.
+
+`BEHIND_PROXY=1` makes nginx trust `X-Forwarded-Proto` from Caddy; leave it `0` whenever nginx faces the
+internet directly, otherwise a client can claim HTTPS. The SPA pages carry a Content-Security-Policy
+(`frontend/nginx/csp.conf`, mirrored in `frontend/vercel.json`); a new external script or font origin must be
+added to both.
 
 ## Development
 

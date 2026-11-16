@@ -79,4 +79,14 @@ i=0; until curl -fs "http://127.0.0.1:${port:-80}/api/health/" >/dev/null; do
   sleep 5
 done
 docker compose -f docker-compose.prod.yml $PROFILES ps
+
+say "Nightly backup (02:30, scripts/backup.sh)"
+mkdir -p backups
+cat > /etc/cron.d/bizloop-backup <<CRON
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+30 2 * * * root cd $(pwd) && ./scripts/backup.sh >> backups/cron.log 2>&1
+CRON
+chmod 644 /etc/cron.d/bizloop-backup
+grep -q '^BACKUP_REMOTE=.' .env || echo "WARNING: BACKUP_REMOTE is empty in .env; backups stay on this server only."
 say "Done: $(grep '^APP_PUBLIC_URL=' .env | cut -d= -f2-)"

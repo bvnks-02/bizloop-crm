@@ -30,9 +30,9 @@ if [ -n "$TELEGRAM_BOT_TOKEN" ]; then ask TELEGRAM_BOT_USERNAME "Telegram bot us
 HOST=${ADDRESS%%:*}
 # Plain HTTP when the address is an IP or carries a port (e.g. a provider forwarding rule like host:9185 → 80).
 if echo "$HOST" | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$' || [ "$HOST" != "$ADDRESS" ]; then
-  MODE=ip; SCHEME=http; DOMAIN=; HTTP_BIND=0.0.0.0; HTTP_PORT=80; SSL=0; HSTS=0
+  MODE=ip; SCHEME=http; DOMAIN=; HTTP_BIND=0.0.0.0; HTTP_PORT=80; SSL=0; HSTS=0; BEHIND=0
 else
-  MODE=domain; SCHEME=https; DOMAIN=$ADDRESS; HTTP_BIND=127.0.0.1; HTTP_PORT=8080; SSL=1; HSTS=31536000
+  MODE=domain; SCHEME=https; DOMAIN=$ADDRESS; HTTP_BIND=127.0.0.1; HTTP_PORT=8080; SSL=1; HSTS=31536000; BEHIND=1
 fi
 URL="$SCHEME://$ADDRESS"
 
@@ -75,6 +75,7 @@ LLAMA_CPP_TAG=server-b12169
 DOMAIN=$DOMAIN
 HTTP_BIND=$HTTP_BIND
 HTTP_PORT=$HTTP_PORT
+BEHIND_PROXY=$BEHIND
 GUNICORN_WORKERS=3
 GUNICORN_THREADS=2
 ENV

@@ -2,9 +2,11 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App.jsx';
+import ErrorBoundary from './components/ErrorBoundary.jsx';
 import { ToastProvider } from './components/ui';
 import { AuthProvider } from './lib/auth';
 import { I18nProvider } from './lib/i18n';
+import './fonts.css';
 import './index.css';
 
 const queryClient = new QueryClient({
@@ -23,7 +25,7 @@ ReactDOM.createRoot(document.getElementById('root')).render(
       <I18nProvider>
         <ToastProvider>
           <AuthProvider>
-            <App />
+            <ErrorBoundary><App /></ErrorBoundary>
           </AuthProvider>
         </ToastProvider>
       </I18nProvider>
