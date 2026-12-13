@@ -1,7 +1,7 @@
-"""One-command setup for a teammate: `uvx --from <source> bizloop-mcp-setup`.
+"""One-command setup for a teammate: `uvx --refresh --from <source> bizloop-mcp-setup`.
 
-Asks for the CRM login, checks it once against the CRM, saves the password to a private file and registers the
-server in every agent found on this computer: Claude Code, Claude Desktop, Cursor, opencode and Codex.
+Asks for the CRM login, checks it once against the CRM, saves the password to a private file, installs the server
+as a uv tool and registers it in every agent found on this computer: Claude Code, Claude Desktop, Cursor, opencode and Codex.
 """
 from __future__ import annotations
 
@@ -24,6 +24,27 @@ NAME = 'bizloop'
 
 def source(ref: str) -> str:
     return f'{REPO}@{ref}#subdirectory=mcp'
+
+
+def install(src: str) -> Path:
+    """Install (or reinstall) the server as a uv tool and return its executable.
+
+    Agents start an installed tool in about a second, with no network. `uvx --from git+...` checks GitHub on every
+    start (several seconds), long enough for opencode's protocol probe to time out and the connection to fail.
+    """
+    uv = shutil.which('uv')
+    if not uv:
+        sys.exit('uv not found. Install it first: https://docs.astral.sh/uv/getting-started/installation/')
+    r = subprocess.run([uv, 'tool', 'install', '--force', '--reinstall', src], capture_output=True, text=True)
+    if r.returncode != 0:
+        sys.exit(f'Installing the server failed:\n{(r.stderr or r.stdout).strip()[-1500:]}\n'
+                 'Check that `ssh -T git@github.com` works and that you can read bvnks-02/bizloop-crm.')
+    bin_dir = Path(subprocess.run([uv, 'tool', 'dir', '--bin'], capture_output=True, text=True, check=True)
+                   .stdout.strip())
+    exe = bin_dir / ('bizloop-mcp.exe' if platform.system() == 'Windows' else 'bizloop-mcp')
+    if not exe.exists():
+        sys.exit(f'Installed, but {exe} is missing.')
+    return exe
 
 
 def config_dir() -> Path:
@@ -87,7 +108,10 @@ def merge_opencode(path: Path, command: list[str], env: dict) -> str:
     if data is None:
         return f'skipped: {path} is not plain JSON (comments?); add the block from the README by hand'
     data.setdefault('$schema', 'https://opencode.ai/config.json')
-    data.setdefault('mcp', {})[NAME] = {'type': 'local', 'command': command, 'environment': env, 'enabled': True}
+    # protocol=legacy: opencode otherwise probes the 2026-07-28 protocol first with a short timeout; a server still
+    # starting misses it, opencode falls back to `initialize` on the same pipe and the connection fails.
+    data.setdefault('mcp', {})[NAME] = {'type': 'local', 'command': command, 'environment': env, 'enabled': True,
+                                        'protocol': 'legacy'}
     write_json(path, data)
     return f'updated {path}'
 
@@ -162,6 +186,7 @@ def main(argv: list[str] | None = None):
     p.add_argument('--username', help='CRM username or email (asked if left out)')
     p.add_argument('--url', default=DEFAULT_URL, help=f'CRM address (default {DEFAULT_URL})')
     p.add_argument('--ref', default='main', help='git branch or tag of the MCP to run (default main)')
+    p.add_argument('--source', help=argparse.SUPPRESS)  # local path, for testing
     p.add_argument('--read-only', action='store_true', help='register the server read-only')
     p.add_argument('--clients', help='comma list among claude-code,claude-desktop,cursor,opencode,codex '
                                      '(default: every one found on this computer)')
@@ -169,10 +194,6 @@ def main(argv: list[str] | None = None):
     a = p.parse_args(argv)
 
     home = Path.home()
-    uvx = shutil.which('uvx')
-    if not uvx:
-        sys.exit('uvx not found. Install uv first: https://docs.astral.sh/uv/getting-started/installation/')
-
     print('Bizloop CRM MCP setup. Your password is stored only on this computer.\n')
     username = (a.username or input('CRM username or email: ')).strip()
     password = getpass.getpass('CRM password (hidden): ')
@@ -197,7 +218,9 @@ def main(argv: list[str] | None = None):
     env['BIZLOOP_PASSWORD_FILE'] = str(pw_file)
     print(f'Password saved to {pw_file} (only you can read it).\n')
 
-    command = [uvx, '--from', source(a.ref), 'bizloop-mcp']
+    print(f'Installing the server from {a.ref}...')
+    command = [str(install(a.source or source(a.ref)))]
+    print(f'Installed: {command[0]}')
     found = detect(home)
     wanted = [c.strip() for c in a.clients.split(',')] if a.clients else [c for c, ok in found.items() if ok]
     if not wanted:
@@ -212,6 +235,7 @@ def main(argv: list[str] | None = None):
             print(f'- {c}: failed: {e}')
     print('\nRestart Claude Desktop / Cursor / opencode if they are open, then ask your agent: '
           '"Using bizloop, what are my open tasks?"')
+    print('Update later with: uv tool upgrade bizloop-mcp')
 
 
 if __name__ == '__main__':

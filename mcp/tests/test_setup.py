@@ -3,7 +3,7 @@ import json
 
 from bizloop_mcp import setup_cli
 
-CMD = ['/usr/bin/uvx', '--from', setup_cli.source('main'), 'bizloop-mcp']
+CMD = ['/home/amina/.local/bin/bizloop-mcp']
 ENV = {'BIZLOOP_USERNAME': 'amina', 'BIZLOOP_PASSWORD_FILE': '/home/amina/.config/bizloop/password'}
 
 
@@ -32,7 +32,7 @@ def test_opencode_block(tmp_path):
     cfg = tmp_path / 'opencode.json'
     setup_cli.merge_opencode(cfg, CMD, ENV)
     entry = json.loads(cfg.read_text())['mcp']['bizloop']
-    assert entry == {'type': 'local', 'command': CMD, 'environment': ENV, 'enabled': True}
+    assert entry == {'type': 'local', 'command': CMD, 'environment': ENV, 'enabled': True, 'protocol': 'legacy'}
 
 
 def test_codex_appends_once(tmp_path):

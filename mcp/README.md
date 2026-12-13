@@ -9,12 +9,12 @@ in the web app, and every change lands in the audit log under your name.
 Needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and SSH access to this GitHub repo (see Requirements).
 
 ```bash
-uvx --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp-setup
+uvx --refresh --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp-setup
 ```
 
 It asks for your CRM login, checks it once, saves the password to a file only you can read
-(`~/.config/bizloop/password`), and adds the server to every agent it finds: Claude Code, Claude Desktop, Cursor,
-opencode, Codex. Existing configs are merged (a `.bak-bizloop` copy is kept); files with comments are left alone.
+(`~/.config/bizloop/password`), installs the server (`uv tool install`), and adds it to every agent it finds:
+Claude Code, Claude Desktop, Cursor, opencode, Codex. Existing configs are merged (a `.bak-bizloop` copy is kept); files with comments are left alone.
 Options: `--read-only`, `--clients claude-code,opencode`, `--ref <branch>`. Run it again after a password change.
 
 The manual setup per agent follows below.
@@ -48,14 +48,15 @@ budgets, commissions), notifications, users, audit-log, and the lookup lists.
 - Your Bizloop CRM username (or email) and password. If the web app asks you to choose a new password at first
   sign-in, do that there first.
 
-Every config below starts the server with:
+Install the server once (the setup command does this for you):
 
-```
-uvx --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp
+```bash
+uv tool install --force "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp"
+which bizloop-mcp        # e.g. /home/you/.local/bin/bizloop-mcp; the configs below use this path
 ```
 
-`uvx` fetches and caches it on first start (a few seconds). To pick up a new version: `uv cache clean bizloop-mcp`,
-then restart your agent.
+Update later with `uv tool upgrade bizloop-mcp`, then restart your agent. Do not point agents at
+`uvx --from git+ssh://...` directly: it checks GitHub on every start, and opencode gives up on slow starts.
 
 ## Settings (environment variables)
 
@@ -78,7 +79,7 @@ commit a config that contains it (use user-level config, not a project file in a
 ```bash
 claude mcp add bizloop -s user \
   -e BIZLOOP_USERNAME=you@bizloop.dz -e BIZLOOP_PASSWORD_FILE=$HOME/.config/bizloop/password \
-  -- uvx --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp
+  -- "$(which bizloop-mcp)"
 claude mcp get bizloop      # Status: ✔ Connected
 ```
 
@@ -92,8 +93,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`), then rest
 {
   "mcpServers": {
     "bizloop": {
-      "command": "uvx",
-      "args": ["--from", "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp", "bizloop-mcp"],
+      "command": "/Users/you/.local/bin/bizloop-mcp",
       "env": {
         "BIZLOOP_USERNAME": "you@bizloop.dz",
         "BIZLOOP_PASSWORD_FILE": "/Users/you/.config/bizloop/password"
@@ -103,7 +103,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`), then rest
 }
 ```
 
-If Claude Desktop cannot find `uvx`, put its full path in `command` (`which uvx`, e.g. `/Users/you/.local/bin/uvx`).
+Use the full path from `which bizloop-mcp`: Claude Desktop does not read your shell's PATH.
 
 ## opencode
 
@@ -115,18 +115,21 @@ In `~/.config/opencode/opencode.json` (all projects) or a project's `opencode.js
   "mcp": {
     "bizloop": {
       "type": "local",
-      "command": ["uvx", "--from", "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp", "bizloop-mcp"],
+      "command": ["/home/you/.local/bin/bizloop-mcp"],
       "environment": {
         "BIZLOOP_USERNAME": "you@bizloop.dz",
         "BIZLOOP_PASSWORD_FILE": "/home/you/.config/bizloop/password"
       },
-      "enabled": true
+      "enabled": true,
+      "protocol": "legacy"
     }
   }
 }
 ```
 
-Check: `opencode mcp list` shows `✓ bizloop connected`.
+Check: `opencode mcp list` shows `✓ bizloop connected`. Keep `"protocol": "legacy"`: without it opencode first
+probes a newer protocol with a short timeout, and when several servers start at once it can miss the reply and fail
+with "the initialize handshake is not accepted". If an older opencode rejects the `protocol` key, remove that line.
 
 ## Cursor
 
@@ -138,8 +141,7 @@ Check: `opencode mcp list` shows `✓ bizloop connected`.
 
 ```toml
 [mcp_servers.bizloop]
-command = "uvx"
-args = ["--from", "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp", "bizloop-mcp"]
+command = "/home/you/.local/bin/bizloop-mcp"
 env = { BIZLOOP_USERNAME = "you@bizloop.dz", BIZLOOP_PASSWORD_FILE = "/home/you/.config/bizloop/password" }
 ```
 

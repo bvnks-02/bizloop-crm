@@ -42,3 +42,16 @@ Append-only. Newest at the bottom.
   (port 9185, audit step 0.2 not done), so passwords/tokens cross that hop unencrypted, as for the web app.
 - Production is 46 commits behind main (CI deploy skipped: no VPS_SSH_KEY / VERCEL_TOKEN). Owner action.
 - claude.ai web/mobile: needs a remote MCP (Streamable HTTP + OAuth on the CRM, or personal access tokens). Not built.
+
+## 2026-12-13 Team setup + opencode handshake race (commits afb8f79, next)
+- Added `bizloop-mcp-setup` (login check once → private password file → `uv tool install` → registers in Claude Code
+  (user scope), Claude Desktop, Cursor, opencode, Codex; merges configs with .bak copies; skips JSON-with-comments).
+- CONFIRMED bug, found only with the GitHub install: opencode log "Received a response for an unknown message ID:
+  server-discover-probe-1" then "initialize handshake is not accepted". opencode probes protocol 2026-07-28 with a
+  short timeout; `uvx --from git+ssh` start ≈4 s (git check each start), installed tool ≈1.5 s (1.2 s is `import mcp`),
+  and even 1.5 s failed when opencode started many servers in a fresh folder (span 9.7 s).
+- Fix: register the installed binary (not uvx) AND set `"protocol": "legacy"` in the opencode entry.
+  CONFIRMED: 3 fresh opencode folders with legacy → "mcp connected" tools=14 each; "2026-07-28" also connected once.
+- CONFIRMED: Claude Code with installed binary → Connected; `uv tool upgrade bizloop-mcp` re-fetches the git ref.
+- Gotcha: `uvx --from <local path>` reuses a cached build while the version is unchanged → version bumped to 0.2.0,
+  team command uses `uvx --refresh`.
