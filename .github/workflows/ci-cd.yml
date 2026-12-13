@@ -64,6 +64,22 @@ jobs:
       - run: npm run check:guard
       - run: npm run build
 
+  mcp:
+    name: MCP server tests and catalog
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - run: pip install -r backend/requirements.txt
+      - name: Catalog matches the API (run mcp/scripts/build-catalog.sh after API changes)
+        run: PYTHON=python mcp/scripts/build-catalog.sh && git diff --exit-code -- mcp/src/bizloop_mcp/catalog.json
+      - run: pip install -e "mcp[test]"
+      - run: pytest -q mcp/tests
+
   deploy-vps:
     name: Deploy API to VPS
     needs: [backend, frontend]

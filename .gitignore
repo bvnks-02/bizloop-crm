@@ -19,5 +19,3 @@ frontend/dist/
 .idea/
 .vscode/
 
-# MCP server
-mcp/.venv/
