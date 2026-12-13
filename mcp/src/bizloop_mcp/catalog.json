@@ -1,0 +1,2928 @@
+{
+ "api_version": "2.0.0",
+ "resources": {
+  "accounts": {
+   "actions": {
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "activities_count": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "address": {
+     "max_length": 255,
+     "type": "string"
+    },
+    "city": {
+     "max_length": 80,
+     "type": "string"
+    },
+    "contacts_count": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "createdAt": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "createdBy": {
+     "read_only": true,
+     "type": "object"
+    },
+    "description": {
+     "nullable": true,
+     "type": "string"
+    },
+    "email": {
+     "nullable": true,
+     "type": "any"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "industry": {
+     "nullable": true,
+     "type": "any"
+    },
+    "isActive": {
+     "type": "boolean"
+    },
+    "last_activity": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "name": {
+     "max_length": 120,
+     "required": true,
+     "type": "string"
+    },
+    "owner": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "owner_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "phone": {
+     "max_length": 30,
+     "nullable": true,
+     "type": "string"
+    },
+    "updatedAt": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "website": {
+     "nullable": true,
+     "type": "any"
+    }
+   },
+   "filters": [
+    "industry",
+    "isActive",
+    "owner",
+    "city"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "name",
+    "createdAt",
+    "last_activity"
+   ],
+   "search": [
+    "name",
+    "email",
+    "phone",
+    "city",
+    "website"
+   ]
+  },
+  "activities": {
+   "actions": {
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "contact": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "contact_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "createdAt": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "createdBy": {
+     "read_only": true,
+     "type": "object"
+    },
+    "deal": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "deal_title": {
+     "read_only": true,
+     "type": "string"
+    },
+    "description": {
+     "nullable": true,
+     "type": "string"
+    },
+    "due_at": {
+     "description": "Set for follow-up reminders",
+     "nullable": true,
+     "type": "string(date-time)"
+    },
+    "duration_minutes": {
+     "nullable": true,
+     "type": "integer(int64)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_done": {
+     "type": "boolean"
+    },
+    "lead": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "lead_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "occurred_at": {
+     "type": "string(date-time)"
+    },
+    "status": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "status_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "title": {
+     "max_length": 200,
+     "type": "string"
+    },
+    "type": {
+     "enum": [
+      "CALL",
+      "EMAIL",
+      "MEETING",
+      "NOTE",
+      "WHATSAPP",
+      "FOLLOW_UP"
+     ],
+     "type": "enum"
+    }
+   },
+   "filters": [
+    "type",
+    "contact",
+    "account",
+    "deal",
+    "lead",
+    "is_done",
+    "due_at__gte",
+    "due_at__lte",
+    "due_at__isnull",
+    "occurred_at__gte",
+    "occurred_at__lte",
+    "createdBy"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "occurred_at",
+    "due_at",
+    "createdAt"
+   ],
+   "search": [
+    "title",
+    "description",
+    "contact__first_name",
+    "contact__last_name",
+    "account__name"
+   ]
+  },
+  "activity-statuses": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "status": {
+     "max_length": 40,
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "audit-log": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "action": {
+     "enum": [
+      "create",
+      "update",
+      "delete",
+      "void",
+      "login"
+     ],
+     "required": true,
+     "type": "enum"
+    },
+    "actor": {
+     "read_only": true,
+     "type": "object"
+    },
+    "changes": {
+     "type": "any"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "model": {
+     "max_length": 60,
+     "required": true,
+     "type": "string"
+    },
+    "object_id": {
+     "max_length": 40,
+     "required": true,
+     "type": "string"
+    },
+    "object_repr": {
+     "max_length": 200,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "model",
+    "action",
+    "actor",
+    "object_id"
+   ],
+   "operations": [
+    "list",
+    "retrieve"
+   ],
+   "ordering": [],
+   "search": [
+    "object_repr",
+    "model"
+   ]
+  },
+  "campaigns": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "channel": {
+     "enum": [
+      "INSTAGRAM",
+      "TIKTOK",
+      "WHATSAPP",
+      "FACEBOOK",
+      "LANDING_PAGE",
+      "REFERRAL",
+      "LINKEDIN",
+      "EVENT",
+      "OTHER"
+     ],
+     "type": "enum"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "description": {
+     "type": "string"
+    },
+    "end_date": {
+     "nullable": true,
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_active": {
+     "type": "boolean"
+    },
+    "leads_count": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "name": {
+     "max_length": 120,
+     "required": true,
+     "type": "string"
+    },
+    "start_date": {
+     "nullable": true,
+     "type": "string(date)"
+    },
+    "won_count": {
+     "read_only": true,
+     "type": "integer"
+    }
+   },
+   "filters": [
+    "channel",
+    "is_active"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "name"
+   ]
+  },
+  "checklist-items": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "done": {
+     "type": "boolean"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "position": {
+     "type": "integer(int64)"
+    },
+    "project": {
+     "required": true,
+     "type": "integer"
+    },
+    "title": {
+     "max_length": 200,
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "project"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "contact-sources": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "status": {
+     "max_length": 40,
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "contact-statuses": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "status": {
+     "max_length": 40,
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "contacts": {
+   "actions": {
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "activities_count": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "address": {
+     "nullable": true,
+     "type": "string"
+    },
+    "createdAt": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "createdBy": {
+     "read_only": true,
+     "type": "object"
+    },
+    "description": {
+     "nullable": true,
+     "type": "string"
+    },
+    "email": {
+     "type": "any"
+    },
+    "first_name": {
+     "max_length": 255,
+     "nullable": true,
+     "type": "string"
+    },
+    "full_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "instagram": {
+     "max_length": 80,
+     "type": "string"
+    },
+    "isActive": {
+     "type": "boolean"
+    },
+    "job_title": {
+     "max_length": 120,
+     "type": "string"
+    },
+    "last_activity": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "last_name": {
+     "max_length": 255,
+     "nullable": true,
+     "type": "string"
+    },
+    "owner": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "owner_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "phone": {
+     "max_length": 30,
+     "nullable": true,
+     "type": "string"
+    },
+    "source": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "source_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "status": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "status_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "updatedAt": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "whatsapp": {
+     "max_length": 30,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "account",
+    "isActive",
+    "source",
+    "status",
+    "owner"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "first_name",
+    "last_name",
+    "createdAt",
+    "last_activity"
+   ],
+   "search": [
+    "first_name",
+    "last_name",
+    "email",
+    "phone",
+    "whatsapp",
+    "instagram",
+    "account__name"
+   ]
+  },
+  "credit-notes": {
+   "actions": {
+    "issue": {
+     "description": "No body. Issues a draft credit note.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "pdf": {
+     "detail": true,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "contact": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "contact_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "invoice": {
+     "required": true,
+     "type": "integer"
+    },
+    "invoice_number": {
+     "read_only": true,
+     "type": "string"
+    },
+    "issue_date": {
+     "read_only": true,
+     "type": "string(date)"
+    },
+    "lines": {
+     "items": {
+      "description": {
+       "max_length": 255,
+       "required": true,
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "quantity": {
+       "required": true,
+       "type": "string(decimal)"
+      },
+      "service": {
+       "nullable": true,
+       "type": "integer"
+      },
+      "unit_price": {
+       "required": true,
+       "type": "string(decimal)"
+      }
+     },
+     "required": true,
+     "type": "array"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "number": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string"
+    },
+    "reason": {
+     "max_length": 255,
+     "required": true,
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "DRAFT",
+      "ISSUED"
+     ],
+     "read_only": true,
+     "type": "enum"
+    },
+    "subtotal": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "tax_amount": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "tax_rate": {
+     "description": "Percent, e.g. 19.00 for 19% VAT",
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "total": {
+     "read_only": true,
+     "type": "string(decimal)"
+    }
+   },
+   "filters": [
+    "status",
+    "invoice",
+    "account"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "number",
+    "account__name",
+    "reason"
+   ]
+  },
+  "deals": {
+   "actions": {
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "move": {
+     "description": "Body: {stage, position?, lost_reason?}. Moving to WON creates the project; LOST needs lost_reason.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "pipeline": {
+     "description": "Count and value per stage. Accepts the same filters as the deals list.",
+     "detail": false,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "campaign": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "campaign_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "closed_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "contact": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "contact_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "expected_close": {
+     "nullable": true,
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "lead": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "lost_reason": {
+     "max_length": 200,
+     "type": "string"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "owner": {
+     "type": "integer"
+    },
+    "owner_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "position": {
+     "type": "integer(int64)"
+    },
+    "probability": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "project_id": {
+     "read_only": true,
+     "type": "string"
+    },
+    "source": {
+     "type": "any"
+    },
+    "stage": {
+     "enum": [
+      "NEW",
+      "CONTACTED",
+      "BRIEF",
+      "QUOTE_SENT",
+      "NEGOTIATION",
+      "WON",
+      "LOST"
+     ],
+     "type": "enum"
+    },
+    "title": {
+     "max_length": 200,
+     "required": true,
+     "type": "string"
+    },
+    "updated_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "value": {
+     "type": "string(decimal)"
+    }
+   },
+   "filters": [
+    "stage",
+    "stage__in",
+    "branch",
+    "owner",
+    "account",
+    "campaign",
+    "expected_close__gte",
+    "expected_close__lte",
+    "closed_at__gte",
+    "closed_at__lte"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "created_at",
+    "value",
+    "expected_close",
+    "position"
+   ],
+   "search": [
+    "title",
+    "account__name",
+    "notes"
+   ]
+  },
+  "finance/accounts": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "balance": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_active": {
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "BANK",
+      "CCP",
+      "CASH",
+      "WALLET",
+      "OTHER"
+     ],
+     "type": "enum"
+    },
+    "name": {
+     "max_length": 120,
+     "required": true,
+     "type": "string"
+    },
+    "notes": {
+     "max_length": 255,
+     "type": "string"
+    },
+    "opening_balance": {
+     "type": "string(decimal)"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "finance/budgets": {
+   "actions": {
+    "status": {
+     "description": "Spent vs budget per category for the current period.",
+     "detail": false,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "alert_percent": {
+     "type": "integer(int64)"
+    },
+    "category": {
+     "required": true,
+     "type": "integer"
+    },
+    "category_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "monthly_limit": {
+     "required": true,
+     "type": "string(decimal)"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "finance/categories": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_acquisition": {
+     "description": "Counts as customer acquisition cost (ads, UGC)",
+     "type": "boolean"
+    },
+    "is_active": {
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "INCOME",
+      "EXPENSE"
+     ],
+     "type": "enum"
+    },
+    "name": {
+     "max_length": 80,
+     "required": true,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "kind",
+    "is_active"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "finance/commissions": {
+   "actions": {
+    "approve": {
+     "description": "No body. Only a PENDING commission; CEO only.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "cancel": {
+     "description": "Body: {reason} (required).",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "pay": {
+     "description": "Body: {money_account (id), amount?}. Marks paid and creates the expense.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "reverse": {
+     "description": "Body: {payout (id), reason}. CEO only.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "amount": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "approved_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "approved_by": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "approved_by_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "basis": {
+     "enum": [
+      "PERCENT_REVENUE",
+      "PERCENT_MARGIN",
+      "FIXED"
+     ],
+     "type": "enum"
+    },
+    "contributor": {
+     "required": true,
+     "type": "integer"
+    },
+    "contributor_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "created_by": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "due": {
+     "read_only": true,
+     "type": "string"
+    },
+    "earned": {
+     "read_only": true,
+     "type": "string"
+    },
+    "estimated_amount": {
+     "read_only": true,
+     "type": "string"
+    },
+    "fixed_amount": {
+     "type": "string(decimal)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "notes": {
+     "max_length": 255,
+     "type": "string"
+    },
+    "paid_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date)"
+    },
+    "paid_by": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "paid_to_date": {
+     "read_only": true,
+     "type": "string"
+    },
+    "payouts": {
+     "items": {},
+     "read_only": true,
+     "type": "array"
+    },
+    "project": {
+     "required": true,
+     "type": "integer"
+    },
+    "project_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "rate": {
+     "description": "Percent for % bases",
+     "type": "string(decimal)"
+    },
+    "role_description": {
+     "max_length": 120,
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "PENDING",
+      "APPROVED",
+      "PAID",
+      "CANCELLED"
+     ],
+     "read_only": true,
+     "type": "enum"
+    }
+   },
+   "filters": [
+    "status",
+    "project",
+    "contributor"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "project__name",
+    "contributor__first_name",
+    "contributor__username"
+   ]
+  },
+  "finance/recurring": {
+   "actions": {
+    "run": {
+     "description": "No body. Creates the proposals for recurring expenses that fell due.",
+     "detail": false,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "amount": {
+     "required": true,
+     "type": "string(decimal)"
+    },
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "category": {
+     "required": true,
+     "type": "integer"
+    },
+    "category_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "frequency": {
+     "enum": [
+      "WEEKLY",
+      "MONTHLY",
+      "YEARLY"
+     ],
+     "type": "enum"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_active": {
+     "type": "boolean"
+    },
+    "money_account": {
+     "required": true,
+     "type": "integer"
+    },
+    "money_account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "name": {
+     "max_length": 120,
+     "required": true,
+     "type": "string"
+    },
+    "next_date": {
+     "required": true,
+     "type": "string(date)"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "finance/recurring-proposals": {
+   "actions": {
+    "confirm": {
+     "description": "Body: {amount?, date?, money_account?}. Records the expense.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "skip": {
+     "description": "Body: {reason} (required).",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "Recurring expenses that fell due, waiting for someone to confirm they were paid (audit B5-05).",
+   "extra_filters": {},
+   "fields": {
+    "amount": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "category_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "decided_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "decided_by_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "due_date": {
+     "read_only": true,
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "money_account": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "money_account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "note": {
+     "read_only": true,
+     "type": "string"
+    },
+    "recurring": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "skipped_periods": {
+     "description": "Older missed periods not proposed",
+     "read_only": true,
+     "type": "integer"
+    },
+    "status": {
+     "enum": [
+      "PENDING",
+      "CONFIRMED",
+      "SKIPPED"
+     ],
+     "read_only": true,
+     "type": "enum"
+    },
+    "transaction": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    }
+   },
+   "filters": [
+    "status",
+    "recurring"
+   ],
+   "operations": [
+    "list",
+    "retrieve"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "finance/transactions": {
+   "actions": {
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "export-xlsx": {
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "receipt": {
+     "description": "Receipts are private: served only to finance roles, never from a public folder.",
+     "detail": true,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "transfer": {
+     "description": "Body: {from_account, to_account, amount, date (YYYY-MM-DD), description?}. Creates the two linked transactions.",
+     "detail": false,
+     "methods": [
+      "POST"
+     ]
+    },
+    "void": {
+     "description": "Body: {reason} (required). Payment and commission transactions are voided from their own record instead.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "amount": {
+     "required": true,
+     "type": "string(decimal)"
+    },
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "campaign": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "campaign_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "category": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "category_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "commission": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "created_by": {
+     "read_only": true,
+     "type": "object"
+    },
+    "date": {
+     "type": "string(date)"
+    },
+    "description": {
+     "max_length": 255,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "kind": {
+     "enum": [
+      "INCOME",
+      "EXPENSE",
+      "CAPITAL_IN",
+      "CAPITAL_OUT",
+      "TRANSFER_IN",
+      "TRANSFER_OUT"
+     ],
+     "required": true,
+     "type": "enum"
+    },
+    "money_account": {
+     "required": true,
+     "type": "integer"
+    },
+    "money_account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "partner": {
+     "description": "Partner/founder for capital movements",
+     "max_length": 120,
+     "type": "string"
+    },
+    "payment": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "project": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "project_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "receipt": {
+     "nullable": true,
+     "type": "string(uri)"
+    },
+    "signed_amount": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "source": {
+     "read_only": true,
+     "type": "string"
+    },
+    "voice_transcript": {
+     "type": "string"
+    },
+    "void_reason": {
+     "read_only": true,
+     "type": "string"
+    },
+    "voided": {
+     "read_only": true,
+     "type": "boolean"
+    }
+   },
+   "filters": [
+    "kind",
+    "kind__in",
+    "money_account",
+    "category",
+    "branch",
+    "project",
+    "campaign",
+    "voided",
+    "date__gte",
+    "date__lte"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update"
+   ],
+   "ordering": [
+    "date",
+    "amount",
+    "created_at"
+   ],
+   "search": [
+    "description",
+    "partner",
+    "category__name",
+    "project__name"
+   ]
+  },
+  "invoices": {
+   "actions": {
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "issue": {
+     "description": "No body. Only a DRAFT with at least one line and a total above zero; assigns the number.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "pdf": {
+     "detail": true,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "void": {
+     "description": "Body: {reason} (required). Drafts are deleted instead.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {
+    "overdue": "1 = only issued invoices past their due date"
+   },
+   "fields": {
+    "account": {
+     "required": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "amount_credited": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "amount_paid": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "balance_due": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "buyer": {
+     "read_only": true,
+     "type": "any"
+    },
+    "contact": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "contact_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "credit_notes": {
+     "items": {
+      "issue_date": {
+       "type": "string(date)"
+      },
+      "number": {
+       "max_length": 30,
+       "nullable": true,
+       "type": "string"
+      },
+      "reason": {
+       "max_length": 255,
+       "required": true,
+       "type": "string"
+      },
+      "status": {
+       "enum": [
+        "DRAFT",
+        "ISSUED"
+       ],
+       "type": "enum"
+      }
+     },
+     "read_only": true,
+     "type": "array"
+    },
+    "days_overdue": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "deal": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "discount": {
+     "type": "string(decimal)"
+    },
+    "due_date": {
+     "nullable": true,
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "issue_date": {
+     "type": "string(date)"
+    },
+    "lines": {
+     "items": {
+      "description": {
+       "max_length": 255,
+       "required": true,
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "quantity": {
+       "required": true,
+       "type": "string(decimal)"
+      },
+      "service": {
+       "nullable": true,
+       "type": "integer"
+      },
+      "unit_price": {
+       "required": true,
+       "type": "string(decimal)"
+      }
+     },
+     "required": true,
+     "type": "array"
+    },
+    "net_total": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "number": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string"
+    },
+    "payments": {
+     "items": {
+      "amount": {
+       "required": true,
+       "type": "string(decimal)"
+      },
+      "date": {
+       "type": "string(date)"
+      },
+      "invoice": {
+       "required": true,
+       "type": "integer"
+      },
+      "method": {
+       "enum": [
+        "CASH",
+        "BANK_TRANSFER",
+        "CCP",
+        "CHEQUE",
+        "CARD",
+        "OTHER"
+       ],
+       "type": "enum"
+      },
+      "money_account": {
+       "required": true,
+       "type": "integer"
+      },
+      "reference": {
+       "max_length": 120,
+       "type": "string"
+      }
+     },
+     "read_only": true,
+     "type": "array"
+    },
+    "project": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "project_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "quote": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "refundable": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "refunds": {
+     "items": {
+      "amount": {
+       "required": true,
+       "type": "string(decimal)"
+      },
+      "credit_note": {
+       "nullable": true,
+       "type": "integer"
+      },
+      "date": {
+       "type": "string(date)"
+      },
+      "invoice": {
+       "required": true,
+       "type": "integer"
+      },
+      "method": {
+       "enum": [
+        "CASH",
+        "BANK_TRANSFER",
+        "CCP",
+        "CHEQUE",
+        "CARD",
+        "OTHER"
+       ],
+       "type": "enum"
+      },
+      "money_account": {
+       "required": true,
+       "type": "integer"
+      },
+      "reference": {
+       "max_length": 120,
+       "type": "string"
+      }
+     },
+     "read_only": true,
+     "type": "array"
+    },
+    "seller": {
+     "read_only": true,
+     "type": "any"
+    },
+    "status": {
+     "enum": [
+      "DRAFT",
+      "ISSUED",
+      "PARTIAL",
+      "PAID",
+      "CREDITED",
+      "VOID"
+     ],
+     "read_only": true,
+     "type": "enum"
+    },
+    "subtotal": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "tax_amount": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "tax_rate": {
+     "description": "Percent, e.g. 19.00 for 19% VAT",
+     "type": "string(decimal)"
+    },
+    "total": {
+     "read_only": true,
+     "type": "string(decimal)"
+    }
+   },
+   "filters": [
+    "status",
+    "status__in",
+    "account",
+    "deal",
+    "project",
+    "issue_date__gte",
+    "issue_date__lte",
+    "due_date__lte"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "number",
+    "account__name",
+    "notes"
+   ]
+  },
+  "leads": {
+   "actions": {
+    "convert": {
+     "description": "Body: fields of the account/contact/deal to create (all optional; defaults come from the lead). Creates account + contact + deal and marks the lead CONVERTED.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "campaign": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "campaign_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "company": {
+     "max_length": 160,
+     "type": "string"
+    },
+    "contact": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "deal_id": {
+     "read_only": true,
+     "type": "string"
+    },
+    "disqualify_reason": {
+     "max_length": 200,
+     "type": "string"
+    },
+    "email": {
+     "type": "any"
+    },
+    "handle": {
+     "description": "Instagram / TikTok handle",
+     "max_length": 120,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "interest": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "interest_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "name": {
+     "max_length": 160,
+     "required": true,
+     "type": "string"
+    },
+    "next_follow_up": {
+     "nullable": true,
+     "type": "string(date-time)"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "owner": {
+     "type": "integer"
+    },
+    "owner_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "phone": {
+     "max_length": 30,
+     "type": "string"
+    },
+    "source": {
+     "enum": [
+      "INSTAGRAM",
+      "TIKTOK",
+      "WHATSAPP",
+      "FACEBOOK",
+      "LANDING_PAGE",
+      "REFERRAL",
+      "LINKEDIN",
+      "EVENT",
+      "OTHER"
+     ],
+     "type": "enum"
+    },
+    "status": {
+     "enum": [
+      "NEW",
+      "CONTACTED",
+      "QUALIFIED",
+      "CONVERTED",
+      "DISQUALIFIED"
+     ],
+     "type": "enum"
+    },
+    "updated_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    }
+   },
+   "filters": [
+    "status",
+    "status__in",
+    "source",
+    "campaign",
+    "branch",
+    "owner",
+    "created_at__gte",
+    "created_at__lte"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "created_at",
+    "next_follow_up",
+    "name"
+   ],
+   "search": [
+    "name",
+    "company",
+    "phone",
+    "email",
+    "handle",
+    "notes"
+   ]
+  },
+  "notifications": {
+   "actions": {
+    "read-all": {
+     "description": "No body. Marks all of my notifications read.",
+     "detail": false,
+     "methods": [
+      "POST"
+     ]
+    },
+    "unread": {
+     "description": "Unread count and latest unread notifications.",
+     "detail": false,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "body": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "kind": {
+     "enum": [
+      "ASSIGNED",
+      "BLOCKED",
+      "DIGEST",
+      "REMINDER",
+      "DEAL",
+      "FINANCE",
+      "SYSTEM"
+     ],
+     "read_only": true,
+     "type": "enum"
+    },
+    "link": {
+     "read_only": true,
+     "type": "string"
+    },
+    "read": {
+     "type": "boolean"
+    },
+    "title": {
+     "read_only": true,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "read",
+    "kind"
+   ],
+   "operations": [
+    "list",
+    "update"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "payments": {
+   "actions": {
+    "void": {
+     "description": "Body: {reason} (required). Reverses the linked income transaction.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "amount": {
+     "required": true,
+     "type": "string(decimal)"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "date": {
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "invoice": {
+     "required": true,
+     "type": "integer"
+    },
+    "invoice_number": {
+     "read_only": true,
+     "type": "string"
+    },
+    "method": {
+     "enum": [
+      "CASH",
+      "BANK_TRANSFER",
+      "CCP",
+      "CHEQUE",
+      "CARD",
+      "OTHER"
+     ],
+     "type": "enum"
+    },
+    "money_account": {
+     "required": true,
+     "type": "integer"
+    },
+    "money_account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "reference": {
+     "max_length": 120,
+     "type": "string"
+    },
+    "void_reason": {
+     "read_only": true,
+     "type": "string"
+    },
+    "voided": {
+     "read_only": true,
+     "type": "boolean"
+    }
+   },
+   "filters": [
+    "invoice",
+    "money_account",
+    "date__gte",
+    "date__lte",
+    "voided"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "projects": {
+   "actions": {
+    "economics": {
+     "description": "Revenue, costs and margin of the project. Finance roles only.",
+     "detail": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "checklist": {
+     "items": {
+      "done": {
+       "type": "boolean"
+      },
+      "position": {
+       "type": "integer(int64)"
+      },
+      "project": {
+       "required": true,
+       "type": "integer"
+      },
+      "title": {
+       "max_length": 200,
+       "required": true,
+       "type": "string"
+      }
+     },
+     "read_only": true,
+     "type": "array"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "delivered_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "description": {
+     "type": "string"
+    },
+    "due_date": {
+     "nullable": true,
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "members": {
+     "type": "array<integer>"
+    },
+    "members_detail": {
+     "items": {
+      "username": {
+       "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+       "max_length": 150,
+       "required": true,
+       "type": "string"
+      }
+     },
+     "read_only": true,
+     "type": "array"
+    },
+    "name": {
+     "max_length": 200,
+     "required": true,
+     "type": "string"
+    },
+    "owner": {
+     "type": "integer"
+    },
+    "owner_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "start_date": {
+     "nullable": true,
+     "type": "string(date)"
+    },
+    "status": {
+     "enum": [
+      "PLANNED",
+      "ACTIVE",
+      "ON_HOLD",
+      "DELIVERED",
+      "CANCELLED"
+     ],
+     "type": "enum"
+    },
+    "tasks_blocked": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "tasks_done": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "tasks_total": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "updated_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    }
+   },
+   "filters": [
+    "status",
+    "status__in",
+    "branch",
+    "owner",
+    "account",
+    "members",
+    "due_date__lte",
+    "due_date__gte"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "created_at",
+    "due_date",
+    "name"
+   ],
+   "search": [
+    "name",
+    "account__name",
+    "description"
+   ]
+  },
+  "quotes": {
+   "actions": {
+    "pdf": {
+     "detail": true,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "to-invoice": {
+     "description": "No body. Only a SENT or ACCEPTED quote; returns the new draft invoice.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "required": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "contact": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "contact_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "deal": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "discount": {
+     "type": "string(decimal)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "issue_date": {
+     "type": "string(date)"
+    },
+    "lines": {
+     "items": {
+      "description": {
+       "max_length": 255,
+       "required": true,
+       "type": "string"
+      },
+      "id": {
+       "type": "integer"
+      },
+      "quantity": {
+       "required": true,
+       "type": "string(decimal)"
+      },
+      "service": {
+       "nullable": true,
+       "type": "integer"
+      },
+      "unit_price": {
+       "required": true,
+       "type": "string(decimal)"
+      }
+     },
+     "required": true,
+     "type": "array"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "number": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string"
+    },
+    "status": {
+     "enum": [
+      "DRAFT",
+      "SENT",
+      "ACCEPTED",
+      "REJECTED",
+      "EXPIRED"
+     ],
+     "type": "enum"
+    },
+    "subtotal": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "tax_amount": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "tax_rate": {
+     "description": "Percent, e.g. 19.00 for 19% VAT",
+     "type": "string(decimal)"
+    },
+    "total": {
+     "read_only": true,
+     "type": "string(decimal)"
+    },
+    "valid_until": {
+     "nullable": true,
+     "type": "string(date)"
+    }
+   },
+   "filters": [
+    "status",
+    "account",
+    "deal"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "number",
+    "account__name",
+    "notes"
+   ]
+  },
+  "refunds": {
+   "actions": {},
+   "description": "Refunds are created and read; to undo one, record a payment (money moved twice is visible).",
+   "extra_filters": {},
+   "fields": {
+    "amount": {
+     "required": true,
+     "type": "string(decimal)"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "credit_note": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "date": {
+     "type": "string(date)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "invoice": {
+     "required": true,
+     "type": "integer"
+    },
+    "invoice_number": {
+     "read_only": true,
+     "type": "string"
+    },
+    "method": {
+     "enum": [
+      "CASH",
+      "BANK_TRANSFER",
+      "CCP",
+      "CHEQUE",
+      "CARD",
+      "OTHER"
+     ],
+     "type": "enum"
+    },
+    "money_account": {
+     "required": true,
+     "type": "integer"
+    },
+    "money_account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "reference": {
+     "max_length": 120,
+     "type": "string"
+    },
+    "voided": {
+     "read_only": true,
+     "type": "boolean"
+    }
+   },
+   "filters": [
+    "invoice",
+    "credit_note",
+    "money_account"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "services": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "description": {
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_active": {
+     "type": "boolean"
+    },
+    "name": {
+     "max_length": 160,
+     "required": true,
+     "type": "string"
+    },
+    "unit": {
+     "max_length": 30,
+     "type": "string"
+    },
+    "unit_price": {
+     "required": true,
+     "type": "string(decimal)"
+    }
+   },
+   "filters": [
+    "branch",
+    "is_active"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "name",
+    "description"
+   ]
+  },
+  "tasks": {
+   "actions": {
+    "board": {
+     "description": "Tasks grouped by status (max 200 per column). Accepts the same filters as the tasks list.",
+     "detail": false,
+     "methods": [
+      "GET"
+     ]
+    },
+    "comments": {
+     "description": "GET lists the comments; POST body: {body}. Notifies the assignee and reviewer.",
+     "detail": true,
+     "methods": [
+      "GET",
+      "POST"
+     ]
+    },
+    "export": {
+     "description": "CSV of the list. Accepts the list filters.",
+     "detail": false,
+     "file": true,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {
+    "mine": "1 = only tasks assigned to me",
+    "overdue": "1 = only overdue tasks"
+   },
+   "fields": {
+    "assignee": {
+     "description": "The one accountable owner of this task",
+     "type": "integer"
+    },
+    "assignee_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "blocker": {
+     "type": "string"
+    },
+    "branch": {
+     "enum": [
+      "ENGINEERING",
+      "MEDIA",
+      "AI",
+      "GENERAL"
+     ],
+     "type": "enum"
+    },
+    "comments_count": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "completed_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "created_by": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "description": {
+     "type": "string"
+    },
+    "due_at": {
+     "nullable": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_overdue": {
+     "read_only": true,
+     "type": "boolean"
+    },
+    "links": {
+     "description": "Relevant files or links, one per line",
+     "type": "string"
+    },
+    "position": {
+     "type": "integer(int64)"
+    },
+    "priority": {
+     "enum": [
+      "URGENT",
+      "HIGH",
+      "NORMAL"
+     ],
+     "type": "enum"
+    },
+    "progress": {
+     "type": "integer"
+    },
+    "project": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "project_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "reviewer": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "reviewer_detail": {
+     "read_only": true,
+     "type": "object"
+    },
+    "status": {
+     "enum": [
+      "BACKLOG",
+      "TODO",
+      "IN_PROGRESS",
+      "REVIEW",
+      "BLOCKED",
+      "DONE"
+     ],
+     "type": "enum"
+    },
+    "title": {
+     "max_length": 200,
+     "required": true,
+     "type": "string"
+    },
+    "updated_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    }
+   },
+   "filters": [
+    "status",
+    "status__in",
+    "priority",
+    "priority__in",
+    "assignee",
+    "project",
+    "branch",
+    "due_at__lte",
+    "due_at__gte",
+    "due_at__isnull",
+    "reviewer"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "due_at",
+    "priority",
+    "created_at",
+    "position",
+    "updated_at"
+   ],
+   "search": [
+    "title",
+    "description",
+    "project__name"
+   ]
+  },
+  "users": {
+   "actions": {
+    "mini": {
+     "description": "id, name and role of every active user: use it to find assignee/owner ids.",
+     "detail": false,
+     "methods": [
+      "GET"
+     ]
+    }
+   },
+   "description": "Team directory. Everyone reads; CEO manages; HR edits people details (not roles).",
+   "extra_filters": {},
+   "fields": {
+    "first_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_active": {
+     "description": "Designates whether this user should be treated as active. Unselect this instead of deleting accounts.",
+     "read_only": true,
+     "type": "boolean"
+    },
+    "last_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "profile": {
+     "read_only": true,
+     "type": "object"
+    },
+    "username": {
+     "description": "Required. 150 characters or fewer. Letters, digits and @/./+/-/_ only.",
+     "read_only": true,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "profile__role",
+    "profile__branch",
+    "is_active"
+   ],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [
+    "first_name",
+    "date_joined",
+    "last_login"
+   ],
+   "search": [
+    "username",
+    "first_name",
+    "last_name",
+    "email",
+    "profile__skills",
+    "profile__job_title"
+   ]
+  }
+ }
+}
