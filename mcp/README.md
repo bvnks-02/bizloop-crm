@@ -4,6 +4,21 @@ Connects AI agents (Claude Code, Claude Desktop, opencode, Cursor, Codex, anythi
 CRM. The agent acts **as you**: it signs in with your CRM login, so it sees and changes exactly what your role allows
 in the web app, and every change lands in the audit log under your name.
 
+## Quick setup (one command)
+
+Needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and SSH access to this GitHub repo (see Requirements).
+
+```bash
+uvx --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp-setup
+```
+
+It asks for your CRM login, checks it once, saves the password to a file only you can read
+(`~/.config/bizloop/password`), and adds the server to every agent it finds: Claude Code, Claude Desktop, Cursor,
+opencode, Codex. Existing configs are merged (a `.bak-bizloop` copy is kept); files with comments are left alone.
+Options: `--read-only`, `--clients claude-code,opencode`, `--ref <branch>`. Run it again after a password change.
+
+The manual setup per agent follows below.
+
 ## What the agent can do
 
 | Tool | What it does |

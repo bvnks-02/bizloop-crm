@@ -11,6 +11,7 @@ test = ["pytest>=8", "pytest-asyncio>=0.24"]
 
 [project.scripts]
 bizloop-mcp = "bizloop_mcp.server:main"
+bizloop-mcp-setup = "bizloop_mcp.setup_cli:main"
 
 [build-system]
 requires = ["hatchling"]
