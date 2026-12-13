@@ -1,0 +1,222 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bizloop CRM agent setup</title>
+<meta name="claude:search" content="Team guide for connecting AI agents such as Claude Code, Claude Desktop, opencode, Cursor and Codex to the Bizloop CRM through its MCP server. It gives the one-command setup with copy buttons, example prompts, safety rules and troubleshooting. Violet and midnight page with a diagram of agent, local server and CRM.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0f1026);--ink:light-dark(#15161d,#f4f4f6);--mute:light-dark(#4f4f60,#b9b9c6);--line:light-dark(#d9d9e0,#2b2c4a);--brand:#7c3aed;--brand2:light-dark(#6d28d9,#a78bfa);--amber:#f59e0b;--card:light-dark(#f4f4f6,#17183a);--code:light-dark(#15161d,#07081a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,system-ui,sans-serif;line-height:1.08;margin:0 0 .5em}
+h1{font-size:clamp(34px,5vw,52px);font-weight:700}
+h2{font-size:clamp(26px,3.2vw,34px);font-weight:700}
+h3{font-size:19px;font-weight:600}
+p{margin:0 0 1em;max-width:68ch}
+a{color:var(--brand2)}
+.band{padding-block:clamp(32px,5vw,64px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.hero{background:#0f1026;color:#f4f4f6}
+.hero .wrap{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:clamp(24px,4vw,56px);align-items:center}
+.hero p{color:#b9b9c6;font-size:17px}
+.hero a{color:#c4b5fd}
+@media(max-width:860px){.hero .wrap{grid-template-columns:minmax(0,1fr)}}
+.lede{font-size:18px}
+pre{margin:0;overflow-x:auto;background:var(--code);color:#e9e7ff;border-radius:12px;padding:16px 18px;font:14px/1.55 ui-monospace,SFMono-Regular,Menlo,monospace}
+.hero pre{background:#07081a;border:1px solid #2b2c4a}
+.cmd{position:relative;margin:14px 0}
+.cmd pre{padding-inline-end:92px}
+.cmd button{position:absolute;top:8px;inset-inline-end:8px;min-height:44px;min-width:72px;border:0;border-radius:9px;background:var(--brand);color:#fff;font:600 14px Inter,sans-serif;cursor:pointer}
+.cmd button:focus-visible,summary:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+.note{font-size:14px;color:var(--mute)}
+.hero .note{color:#8e8ea0}
+.pill{display:inline-block;background:var(--amber);color:#15161d;font-weight:600;font-size:14px;border-radius:99px;padding:2px 12px;margin-bottom:14px}
+svg text{font-family:Inter,sans-serif}
+.steps{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:20px;margin-top:20px}
+.step{border-top:4px solid var(--brand);padding-top:14px}
+.step b{display:inline-grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--brand);color:#fff;font-family:"Space Grotesk",sans-serif;margin-bottom:8px}
+.alt{background:var(--card)}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:20px 32px}
+.prompts{list-style:none;padding:0;margin:0;display:grid;gap:10px}
+.prompts li{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:12px 16px}
+.prompts small{display:block;color:var(--mute);font-size:13px}
+.rule{display:grid;grid-template-columns:28px minmax(0,1fr);gap:10px;margin-bottom:14px}
+.rule i{font-style:normal;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;font-weight:700;background:var(--amber);color:#15161d}
+details{border-bottom:1px solid var(--line);padding:12px 0}
+summary{cursor:pointer;font-weight:600;min-height:44px;display:flex;align-items:center}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:start;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600}
+code{overflow-wrap:anywhere;font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:var(--card);padding:1px 5px;border-radius:5px}
+.alt code{background:var(--bg)}
+nav.scroll{display:flex;gap:18px;white-space:nowrap;padding-block:12px;border-bottom:1px solid var(--line)}
+nav a{flex:none;text-decoration:none;font-weight:600}
+footer{font-size:14px;color:var(--mute)}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div class="wrap">
+    <div>
+      <span class="pill">Takes 2 minutes</span>
+      <h1>Bizloop CRM, inside your AI agent</h1>
+      <p class="lede">Ask Claude, opencode, Cursor or Codex about your tasks, deals, invoices and clients, and let it update them for you. It works as <strong>you</strong>: same access as your CRM login, every change in the audit log under your name.</p>
+      <p>Run this once in a terminal. It asks for your CRM login and sets up every agent it finds on your computer.</p>
+      <div class="cmd"><pre id="c-setup">uvx --refresh --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp-setup</pre><button type="button" data-copy="c-setup">Copy</button></div>
+      <p class="note" id="ref-note">Until the MCP is merged into <code>main</code>, add <code>--ref feat/mcp-server</code> at the end of the command.</p>
+    </div>
+    <svg viewBox="0 0 560 420" role="img" aria-label="Your agent talks to the bizloop server on your computer, which signs in to the CRM as you; the CRM decides what your role can see and change.">
+      <defs>
+        <linearGradient id="g1" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#6d28d9"/></linearGradient>
+        <linearGradient id="g2" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#26285a"/><stop offset="1" stop-color="#191a40"/></linearGradient>
+      </defs>
+      <!-- laptop -->
+      <path d="M40 320 h300 l26 30 h-352z" fill="#3a3a48"/>
+      <path d="M14 350 h352 v8 a6 6 0 0 1 -6 6 h-340 a6 6 0 0 1 -6 -6z" fill="#26262f"/>
+      <rect x="54" y="70" width="272" height="250" rx="12" fill="#1f2028"/>
+      <rect x="66" y="82" width="248" height="226" rx="6" fill="url(#g2)"/>
+      <text x="80" y="108" fill="#8e8ea0" font-size="13">Your computer</text>
+      <!-- agent chat -->
+      <rect x="80" y="122" width="220" height="74" rx="10" fill="#0f1026" stroke="#3b3d75"/>
+      <text x="94" y="146" fill="#f4f4f6" font-size="14" font-weight="600">Your agent</text>
+      <text x="94" y="168" fill="#b9b9c6" font-size="13">“What are my overdue</text>
+      <text x="94" y="185" fill="#b9b9c6" font-size="13">tasks this week?”</text>
+      <!-- arrow -->
+      <path d="M190 198 v26" stroke="#f59e0b" stroke-width="3"/>
+      <path d="M182 218 l8 10 l8 -10" fill="none" stroke="#f59e0b" stroke-width="3"/>
+      <!-- mcp -->
+      <rect x="80" y="232" width="220" height="60" rx="10" fill="url(#g1)"/>
+      <text x="94" y="257" fill="#fff" font-size="15" font-weight="700">bizloop MCP</text>
+      <text x="94" y="277" fill="#ede9fe" font-size="13">signs in with your login</text>
+      <!-- link to cloud -->
+      <path d="M300 262 C 360 262, 360 200, 400 200" fill="none" stroke="#f59e0b" stroke-width="3" stroke-dasharray="7 6"/>
+      <text x="318" y="296" fill="#fcd34d" font-size="13">HTTPS</text>
+      <!-- CRM cloud -->
+      <ellipse cx="478" cy="232" rx="70" ry="14" fill="#07081a" opacity=".6"/>
+      <rect x="400" y="120" width="146" height="108" rx="16" fill="#f4f4f6"/>
+      <rect x="400" y="120" width="146" height="34" rx="16" fill="#7c3aed"/>
+      <rect x="400" y="138" width="146" height="16" fill="#7c3aed"/>
+      <text x="416" y="143" fill="#fff" font-size="15" font-weight="700">Bizloop CRM</text>
+      <rect x="414" y="166" width="62" height="10" rx="5" fill="#b9b9c6"/>
+      <rect x="414" y="184" width="104" height="10" rx="5" fill="#d9d9e0"/>
+      <rect x="414" y="202" width="84" height="10" rx="5" fill="#d9d9e0"/>
+      <circle cx="526" cy="171" r="7" fill="#f59e0b"/>
+      <text x="400" y="262" fill="#b9b9c6" font-size="13">Your role decides</text>
+      <text x="400" y="280" fill="#b9b9c6" font-size="13">what it sees and changes</text>
+    </svg>
+  </div>
+</header>
+
+<div class="band" style="padding-block:0">
+  <nav class="scroll wrap" aria-label="Sections">
+    <a href="#before">Before you start</a><a href="#ask">What to ask</a><a href="#rules">House rules</a><a href="#manual">Manual setup</a><a href="#help">Troubleshooting</a>
+  </nav>
+</div>
+
+<section class="band" id="before">
+  <div class="wrap">
+    <h2>Three things before you run it</h2>
+    <div class="steps">
+      <div class="step"><b>1</b><h3>Install uv</h3><p>It runs the server and brings its own Python.</p>
+        <div class="cmd"><pre id="c-uv">curl -LsSf https://astral.sh/uv/install.sh | sh</pre><button type="button" data-copy="c-uv">Copy</button></div>
+        <p class="note">Windows (PowerShell): <code>irm https://astral.sh/uv/install.ps1 | iex</code></p></div>
+      <div class="step"><b>2</b><h3>GitHub access over SSH</h3><p>The repo is private. This must greet you by name; if not, ask for access to <code>bvnks-02/bizloop-crm</code> and add your SSH key to GitHub.</p>
+        <div class="cmd"><pre id="c-ssh">ssh -T git@github.com</pre><button type="button" data-copy="c-ssh">Copy</button></div></div>
+      <div class="step"><b>3</b><h3>Your CRM login works</h3><p>Sign in once at <a href="https://bizloop-crm.vercel.app">bizloop-crm.vercel.app</a>. If it asks you to choose a new password, do that first, then run the setup.</p></div>
+    </div>
+    <p style="margin-top:22px">Then run the setup command from the top of this page and restart Claude Desktop, Cursor or opencode if they were open. It supports <strong>Claude Code, Claude Desktop, opencode, Cursor and Codex</strong>. Your password is saved in a file only you can read (<code>~/.config/bizloop/password</code>), never in a shared or project file.</p>
+  </div>
+</section>
+
+<section class="band alt" id="ask">
+  <div class="wrap grid2">
+    <div>
+      <h2>Talk to it like a colleague who has the CRM open</h2>
+      <p>Mention “bizloop” the first time so the agent picks the right tools. It reads before it writes, and asks you before anything that moves money, changes a deal stage, issues or voids a document.</p>
+      <p class="note">The prompts are examples; names in them are made up.</p>
+      <p class="note">You only reach what your role reaches: contributors see their own tasks and projects; quotes, invoices, payments and finance reports are CEO and Sales only.</p>
+    </div>
+    <ul class="prompts">
+      <li>Using bizloop, what are my open tasks, most urgent first?<small>Everyone</small></li>
+      <li>Set “Homepage mock-up” to in progress, 40%, and comment that the hero is done.<small>Everyone, on their own tasks</small></li>
+      <li>Which deals are in negotiation, and what is the total value?<small>Sales, CEO, branch heads</small></li>
+      <li>Create a lead for Atlas Pharma, contact Karim, from Instagram, follow up Thursday.<small>Sales, CEO, branch heads</small></li>
+      <li>Which invoices are overdue? Download the PDF for the oldest one.<small>CEO, Sales</small></li>
+      <li>Show this month’s P&amp;L and cash runway.<small>CEO, Sales</small></li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="rules">
+  <div class="wrap">
+    <h2>House rules</h2>
+    <div class="grid2">
+      <div>
+        <div class="rule"><i>!</i><div><strong>Keep tool approval on for changes.</strong> Let your agent run reads freely, but approve each <code>create_record</code>, <code>update_record</code> and <code>run_action</code> call. The agent changes the real CRM under your name.</div></div>
+        <div class="rule"><i>!</i><div><strong>Never share or commit your config.</strong> It points to your password file. Each person sets up with their own login, never a shared one.</div></div>
+      </div>
+      <div>
+        <div class="rule"><i>!</i><div><strong>Deleting is off.</strong> Money records are voided with a reason, never deleted. Ask the CEO if you really need deletes.</div></div>
+        <div class="rule"><i>!</i><div><strong>Read-only if you only look things up.</strong> Run the setup with <code>--read-only</code> and the agent cannot change anything.</div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="band alt" id="manual">
+  <div class="wrap">
+    <h2>Options and manual setup</h2>
+    <div class="scroll">
+      <table class="stack">
+        <thead><tr><th>Option</th><th>What it does</th></tr></thead>
+        <tbody>
+          <tr><td><code>--read-only</code></td><td>The agent can look, not change.</td></tr>
+          <tr><td><code>--clients claude-code,opencode</code></td><td>Set up only these agents (also: <code>claude-desktop</code>, <code>cursor</code>, <code>codex</code>).</td></tr>
+          <tr><td><code>--ref feat/mcp-server</code></td><td>Use a branch other than <code>main</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p style="margin-top:18px">Update to the latest version, then restart your agent:</p>
+    <div class="cmd"><pre id="c-up">uv tool upgrade bizloop-mcp</pre><button type="button" data-copy="c-up">Copy</button></div>
+    <p>Changed your CRM password? Run the setup command again. For hand-written configs (Claude Desktop, opencode, Cursor, Codex), see <code>mcp/README.md</code> in the repo.</p>
+  </div>
+</section>
+
+<section class="band" id="help">
+  <div class="wrap">
+    <h2>Troubleshooting</h2>
+    <details><summary>“Login check failed”</summary><p>Wrong username or password, or the account must choose a new password: sign in on the web app first. Five wrong tries in 15 minutes lock the account, so check before retrying.</p></details>
+    <details><summary>“Installing the server failed” or “Permission denied (publickey)”</summary><p>Your GitHub SSH access is missing. <code>ssh -T git@github.com</code> must work, and you need read access to <code>bvnks-02/bizloop-crm</code>.</p></details>
+    <details><summary>opencode shows bizloop as failed or pending</summary><p>Restart opencode, then check <code>opencode mcp list</code>. The setup adds <code>"protocol": "legacy"</code> to the opencode entry; keep it. If your opencode is old and rejects that key, update opencode.</p></details>
+    <details><summary>“Your role may not do this (403)”</summary><p>Your CRM role doesn’t allow it, same as in the web app. Ask someone with that role, or the CEO.</p></details>
+    <details><summary>“Not found (404) … the deployed CRM version does not have this endpoint yet”</summary><p>Credit notes, refunds and “my commissions” arrive with the next production deploy.</p></details>
+    <details><summary>It works in Claude Code but not on claude.ai or the phone app</summary><p>Expected for now: those only connect to servers hosted online, and this one runs on your computer.</p></details>
+  </div>
+</section>
+
+<footer class="band" style="padding-top:0">
+  <div class="wrap">Source and full docs: <code>mcp/README.md</code> in <code>bvnks-02/bizloop-crm</code>.</div>
+</footer>
+
+<script>
+{
+  for (const b of document.querySelectorAll('[data-copy]')) {
+    b.addEventListener('click', async () => {
+      const text = document.getElementById(b.dataset.copy).textContent;
+      try { await navigator.clipboard.writeText(text); b.textContent = 'Copied'; }
+      catch { const r = document.createRange(); r.selectNodeContents(document.getElementById(b.dataset.copy)); const s = getSelection(); s.removeAllRanges(); s.addRange(r); b.textContent = 'Selected'; }
+      setTimeout(() => { b.textContent = 'Copy'; }, 1800);
+    });
+  }
+}
+</script>
+</body>
+</html>

@@ -55,3 +55,8 @@ Append-only. Newest at the bottom.
 - CONFIRMED: Claude Code with installed binary → Connected; `uv tool upgrade bizloop-mcp` re-fetches the git ref.
 - Gotcha: `uvx --from <local path>` reuses a cached build while the version is unchanged → version bumped to 0.2.0,
   team command uses `uvx --refresh`.
+
+## 2026-12-13 Shared
+- PR: https://github.com/bvnks-02/bizloop-crm/pull/2 (base main).
+- Team guide page (private artifact, owner shares it): https://claude.ai/artifact/1WhPkfPBQC3HFmkUVc214Z ; source docs/mcp/team-guide.html.
+- Windows path of the setup (bin/bizloop-mcp.exe, %APPDATA% configs) is coded but NOT tested on Windows.
