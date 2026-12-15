@@ -5,6 +5,7 @@ import Logo from '../components/layout/Logo';
 import { Button, ErrorBox, Field, Input, Select } from '../components/ui';
 import { useAuth } from '../lib/auth';
 import { LANGUAGES } from '../lib/choices';
+import { IS_MAIL_HOST } from '../lib/host';
 import { useI18n } from '../lib/i18n';
 
 export default function Login() {
@@ -42,7 +43,9 @@ export default function Login() {
         <Logo size={40} withText={false} />
         <div className="relative" dir="ltr">
           <h1 className="font-display text-4xl font-bold leading-tight">Listen. Reason. Act.<br />Report. Repeat.</h1>
-          <p className="mt-4 max-w-md text-ink-300">{t('One place for every inquiry, deal, project, task and dinar at Bizloop.')}</p>
+          <p className="mt-4 max-w-md text-ink-300">{IS_MAIL_HOST
+            ? t('Your @bizloop.consulting email, in the same place as your clients and deals.')
+            : t('One place for every inquiry, deal, project, task and dinar at Bizloop.')}</p>
         </div>
         <p className="relative text-xs text-ink-400">© {new Date().getFullYear()} Bizloop AI</p>
       </div>
@@ -53,7 +56,7 @@ export default function Login() {
             <Select aria-label={t('Language')} options={LANGUAGES} placeholder={false} value={lang} onChange={(e) => setLang(e.target.value)} className="w-auto" />
           </div>
           <h2 className="font-display text-2xl font-bold">{t('Welcome back')}</h2>
-          <p className="mt-1 text-sm text-ink-500">{t('Sign in to your Bizloop workspace.')}</p>
+          <p className="mt-1 text-sm text-ink-500">{IS_MAIL_HOST ? t('Sign in to Bizloop Mail with your CRM account.') : t('Sign in to your Bizloop workspace.')}</p>
           <form onSubmit={submit} className="mt-8 space-y-4">
             <ErrorBox error={error} />
             <Field label={t('Username or email')}>

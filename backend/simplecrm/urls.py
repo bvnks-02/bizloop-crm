@@ -10,7 +10,8 @@ from core import views as core_views
 from core.insights import DashboardView, SearchView
 from crmapp import views as crm_views
 from delivery import views as delivery_views
-from email_inbox.views import EmailAddressViewSet, EmailTemplateViewSet, EmailThreadViewSet, ResendWebhookView
+from email_inbox.views import (EmailAddressViewSet, EmailAttachmentView, EmailTemplateViewSet, EmailThreadViewSet,
+                               ResendWebhookView)
 from finance import views as finance_views
 from notifications.views import NotificationViewSet
 from sales import views as sales_views
@@ -73,6 +74,7 @@ api = [
     path('voice/status/', VoiceStatusView.as_view(), name='voice-status'),
     path('voice/<int:pk>/confirm/', VoiceConfirmView.as_view(), name='voice-confirm'),
     path('email/webhook/', ResendWebhookView.as_view(), name='email-webhook'),
+    path('email/attachments/<int:pk>/', EmailAttachmentView.as_view(), name='email-attachment'),
     path('schema/', SpectacularAPIView.as_view(), name='schema'),
     path('docs/', SpectacularSwaggerView.as_view(url_name='schema'), name='swagger-ui'),
     path('', include(router.urls)),

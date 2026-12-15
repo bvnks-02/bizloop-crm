@@ -1,8 +1,10 @@
 import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import Layout from './components/layout/Layout';
+import MailLayout from './components/layout/MailLayout';
 import { Empty, Loading } from './components/ui';
 import { useAuth } from './lib/auth';
+import { IS_MAIL_HOST } from './lib/host';
 import FirstPassword from './pages/FirstPassword';
 import Login from './pages/Login';
 
@@ -22,8 +24,8 @@ const Campaigns = lazy(() => import('./pages/sales/Campaigns'));
 const Services = lazy(() => import('./pages/sales/Services'));
 const Documents = lazy(() => import('./pages/sales/Documents'));
 const DocumentDetail = lazy(() => import('./pages/sales/DocumentDetail'));
-const Inbox = lazy(() => import('./pages/email/Inbox'));
-const Thread = lazy(() => import('./pages/email/Thread'));
+const Mail = lazy(() => import('./pages/email/Mail'));
+const MailSettings = lazy(() => import('./pages/email/MailSettings'));
 const Projects = lazy(() => import('./pages/delivery/Projects'));
 const ProjectDetail = lazy(() => import('./pages/delivery/ProjectDetail'));
 const Tasks = lazy(() => import('./pages/delivery/Tasks'));
@@ -54,7 +56,29 @@ function Gate({ perm, children }) {
   return can(perm) ? children : <Empty title="You don't have access to this page." />;
 }
 
+function MailApp() {
+  return (
+    <BrowserRouter>
+      <Suspense fallback={<Loading />}>
+        <Routes>
+          <Route path="/login" element={<Login />} />
+          <Route element={<RequireAuth><MailLayout /></RequireAuth>}>
+            <Route index element={<Navigate to="/inbox" replace />} />
+            <Route path="inbox" element={<Mail />} />
+            <Route path="inbox/:id" element={<Mail />} />
+            <Route path="settings" element={<MailSettings />} />
+            <Route path="*" element={<Navigate to="/inbox" replace />} />
+          </Route>
+        </Routes>
+      </Suspense>
+    </BrowserRouter>
+  );
+}
+
+if (IS_MAIL_HOST) document.title = 'Bizloop Mail';
+
 export default function App() {
+  if (IS_MAIL_HOST) return <MailApp />;
   return (
     <BrowserRouter>
       <Suspense fallback={<Loading />}>
@@ -74,8 +98,8 @@ export default function App() {
             <Route path="deals/:id" element={<Gate perm="sales"><DealDetail /></Gate>} />
             <Route path="campaigns" element={<Gate perm="sales"><Campaigns /></Gate>} />
             <Route path="services" element={<Services />} />
-            <Route path="inbox" element={<Inbox />} />
-            <Route path="inbox/:id" element={<Thread />} />
+            <Route path="inbox" element={<Mail />} />
+            <Route path="inbox/:id" element={<Mail />} />
             <Route path="quotes" element={<Gate perm="billing"><Documents kind="quotes" /></Gate>} />
             <Route path="quotes/:id" element={<Gate perm="billing"><DocumentDetail kind="quotes" /></Gate>} />
             <Route path="invoices" element={<Gate perm="billing"><Documents kind="invoices" /></Gate>} />
