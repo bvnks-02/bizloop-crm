@@ -22,6 +22,8 @@ const Campaigns = lazy(() => import('./pages/sales/Campaigns'));
 const Services = lazy(() => import('./pages/sales/Services'));
 const Documents = lazy(() => import('./pages/sales/Documents'));
 const DocumentDetail = lazy(() => import('./pages/sales/DocumentDetail'));
+const Inbox = lazy(() => import('./pages/email/Inbox'));
+const Thread = lazy(() => import('./pages/email/Thread'));
 const Projects = lazy(() => import('./pages/delivery/Projects'));
 const ProjectDetail = lazy(() => import('./pages/delivery/ProjectDetail'));
 const Tasks = lazy(() => import('./pages/delivery/Tasks'));
@@ -72,6 +74,8 @@ export default function App() {
             <Route path="deals/:id" element={<Gate perm="sales"><DealDetail /></Gate>} />
             <Route path="campaigns" element={<Gate perm="sales"><Campaigns /></Gate>} />
             <Route path="services" element={<Services />} />
+            <Route path="inbox" element={<Inbox />} />
+            <Route path="inbox/:id" element={<Thread />} />
             <Route path="quotes" element={<Gate perm="billing"><Documents kind="quotes" /></Gate>} />
             <Route path="quotes/:id" element={<Gate perm="billing"><DocumentDetail kind="quotes" /></Gate>} />
             <Route path="invoices" element={<Gate perm="billing"><Documents kind="invoices" /></Gate>} />

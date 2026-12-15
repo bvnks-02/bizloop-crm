@@ -1,6 +1,6 @@
 import { LogOut, Plus, Send, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { Badge, Button, Card, CardHeader, Field, IconButton, Input, PageHeader, Select, useToast } from '../../components/ui';
+import { Badge, Button, Card, CardHeader, Field, IconButton, Input, PageHeader, Select, Textarea, useToast } from '../../components/ui';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { LANGUAGES } from '../../lib/choices';
@@ -39,6 +39,8 @@ export default function Settings() {
   const { t, lang, setLang } = useI18n();
   const { user, refresh, can, logout } = useAuth();
   const toast = useToast();
+  const [signature, setSignature] = useState(null);
+  const signatureValue = signature ?? user?.profile?.email_signature ?? '';
   const voice = useList('/voice/status/');
   const savePref = async (patch) => {
     await api.patch('/auth/me/', { profile: patch });
@@ -72,6 +74,16 @@ export default function Settings() {
               : <p className="text-xs text-ink-400">{can('ceo') ? t('The Telegram bot is not configured on the server yet (TELEGRAM_BOT_TOKEN / TELEGRAM_BOT_USERNAME).') : t('Telegram is not set up yet. Ask your administrator.')}</p>}
             <p className="text-xs text-ink-400">{t('After opening the bot, press Start. Your account links automatically within a minute.')}</p>
           </div>
+        </Card>
+        <Card>
+          <CardHeader title={t('Email signature')} />
+          <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); savePref({ email_signature: signatureValue }).then(() => setSignature(null)); }}>
+            <Field label={t('Signature')} hint={t('Added below every email you send from the Inbox.')}>
+              <Textarea rows={4} value={signatureValue} placeholder={t('Name\nRole — Bizloop Consulting\n+213 …')}
+                onChange={(e) => setSignature(e.target.value)} />
+            </Field>
+            <Button type="submit" disabled={signature === null}>{t('Save')}</Button>
+          </form>
         </Card>
         <Card>
           <CardHeader title={t('Change password')} />

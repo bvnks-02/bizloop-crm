@@ -77,6 +77,15 @@ export const FR_EXTRA = {
   converted: 'convertis', done: 'terminées', 'e.g. Frontend developer': 'ex. Développeur frontend', next: 'prochaine', probability: 'probabilité',
   'the amount is recalculated from the payments received so far.': 'le montant est recalculé selon les paiements reçus à ce jour.',
   'Page not found': 'Page introuvable', "You don't have access to this page.": "Vous n'avez pas accès à cette page.", 'Mark as lost': 'Marquer comme perdue',
+  Inbox: 'Boîte de réception', Compose: 'Nouveau message', Reply: 'Répondre', Subject: 'Objet',
+  'From address': 'Adresse d\'envoi', 'No threads yet': 'Aucune conversation pour le moment', Thread: 'Conversation',
+  'No messages in this thread yet': 'Aucun message dans cette conversation', 'Write a reply…': 'Écrire une réponse…',
+  Templates: 'Modèles', 'Email templates': "Modèles d'e-mail", 'New template': 'Nouveau modèle', 'Edit template': 'Modifier le modèle',
+  'Delete template': 'Supprimer le modèle', 'Template name': 'Nom du modèle', 'No templates yet': 'Aucun modèle pour le moment',
+  'From template…': 'Depuis un modèle…', 'Email signature': 'Signature e-mail', Signature: 'Signature',
+  'Added below every email you send from the Inbox.': 'Ajoutée sous chaque e-mail envoyé depuis la boîte de réception.',
+  'Your signature is added automatically.': 'Votre signature est ajoutée automatiquement.',
+  'Add an email signature in Settings.': 'Ajoutez une signature e-mail dans les Paramètres.',
 };
 
 export const AR_EXTRA = {
@@ -153,4 +162,13 @@ export const AR_EXTRA = {
   blocked: 'معلقة', 'budget alerts': 'تنبيهات ميزانية', 'clients won': 'عملاء مكسوبون', converted: 'محوّلون', done: 'منجزة', 'e.g. Frontend developer': 'مثال: مطور واجهات',
   next: 'التالي', probability: 'احتمال', 'the amount is recalculated from the payments received so far.': 'يُعاد حساب المبلغ حسب المدفوعات المستلمة حتى الآن.',
   'Page not found': 'الصفحة غير موجودة', "You don't have access to this page.": 'ليس لديك صلاحية الوصول إلى هذه الصفحة.', 'Mark as lost': 'تعليم كخاسرة',
+  Inbox: 'البريد الوارد', Compose: 'رسالة جديدة', Reply: 'رد', Subject: 'الموضوع',
+  'From address': 'عنوان الإرسال', 'No threads yet': 'لا توجد محادثات بعد', Thread: 'محادثة',
+  'No messages in this thread yet': 'لا توجد رسائل في هذه المحادثة', 'Write a reply…': 'اكتب ردًا…',
+  Templates: 'القوالب', 'Email templates': 'قوالب البريد', 'New template': 'قالب جديد', 'Edit template': 'تعديل القالب',
+  'Delete template': 'حذف القالب', 'Template name': 'اسم القالب', 'No templates yet': 'لا توجد قوالب بعد',
+  'From template…': 'من قالب…', 'Email signature': 'توقيع البريد', Signature: 'التوقيع',
+  'Added below every email you send from the Inbox.': 'يُضاف أسفل كل رسالة ترسلها من البريد الوارد.',
+  'Your signature is added automatically.': 'يُضاف توقيعك تلقائيًا.',
+  'Add an email signature in Settings.': 'أضف توقيع البريد من الإعدادات.',
 };
