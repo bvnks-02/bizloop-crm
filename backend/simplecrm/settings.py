@@ -58,6 +58,7 @@ INSTALLED_APPS = [
     'finance',
     'notifications',
     'voice',
+    'email_inbox',
 ]
 
 MIDDLEWARE = [
@@ -228,3 +229,6 @@ VOICE_LLM_URL = os.environ.get('VOICE_LLM_URL', '')        # llama.cpp server, e
 VOICE_TIMEOUT_SECONDS = int(os.environ.get('VOICE_TIMEOUT_SECONDS', '60'))
 USE_X_ACCEL_REDIRECT = env_bool('USE_X_ACCEL_REDIRECT', False)
 # Company identity lives in core.CompanySettings (edited in the app), not here (audit F8-01).
+
+RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
+RESEND_WEBHOOK_SECRET = os.environ.get('RESEND_WEBHOOK_SECRET', '')

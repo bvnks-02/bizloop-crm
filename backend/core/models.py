@@ -60,6 +60,7 @@ class Profile(models.Model):
     # Every token carries the version it was issued under; bumping it (password change, deactivation,
     # "sign out everywhere") refuses all earlier tokens, access tokens included (B1-04).
     session_version = models.PositiveIntegerField(default=0, editable=False)
+    email_signature = models.TextField(blank=True, default='')
 
     def __str__(self):
         return f'{self.user.get_username()} ({self.role})'

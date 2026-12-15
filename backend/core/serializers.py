@@ -69,7 +69,8 @@ class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = Profile
         fields = ['role', 'branch', 'job_title', 'phone', 'skills', 'employee_id', 'default_commission_rate',
-                  'language', 'dark_mode', 'notify_telegram', 'telegram_linked', 'must_change_password']
+                  'language', 'dark_mode', 'notify_telegram', 'telegram_linked', 'must_change_password',
+                  'email_signature']
         read_only_fields = ['telegram_linked', 'must_change_password']
 
     telegram_linked = serializers.SerializerMethodField()
@@ -229,7 +230,7 @@ class MeSerializer(serializers.ModelSerializer):
         for k, v in validated.items():
             setattr(instance, k, v)
         instance.save()
-        allowed = {'job_title', 'phone', 'skills', 'language', 'dark_mode', 'notify_telegram'}
+        allowed = {'job_title', 'phone', 'skills', 'language', 'dark_mode', 'notify_telegram', 'email_signature'}
         p = instance.profile
         for k, v in profile.items():
             if k in allowed:

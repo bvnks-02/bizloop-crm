@@ -17,6 +17,7 @@ requests==2.34.2
 arabic-reshaper==3.1.0
 python-bidi==0.6.12
 num2words==0.5.14
+svix==1.61.0
 
 # Development
 pypdf==7.0.1  # PDF text checks in tests
