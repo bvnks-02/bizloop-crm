@@ -4,7 +4,7 @@ import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { useI18n } from '../../lib/i18n';
-import { Avatar, IconButton, Loading } from '../ui';
+import { Avatar, IconButton, Loading, PlainButton } from '../ui';
 import Logo from './Logo';
 
 // The whole app on mail.bizloop.consulting: the mailbox and nothing else of the CRM.
@@ -35,15 +35,15 @@ export default function MailLayout() {
           <IconButton icon={dark ? Sun : Moon} label={t('Dark mode')} onClick={toggleDark} />
           <IconButton icon={Settings} label={t('Settings')} onClick={() => navigate('/settings')} />
           <div className="relative">
-            <button type="button" onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-ink-100 dark:hover:bg-ink-800">
+            <PlainButton onClick={() => setMenu((m) => !m)} className="flex items-center gap-2 rounded-lg px-2 py-1 hover:bg-ink-100 dark:hover:bg-ink-800">
               <Avatar name={user?.name} size={30} />
               <span className="hidden text-sm font-medium sm:inline">{user?.name}</span>
-            </button>
+            </PlainButton>
             {menu && (
               <div className="absolute end-0 z-30 mt-2 w-48 rounded-xl border border-ink-100 bg-white py-1 shadow-lg dark:border-ink-800 dark:bg-ink-900">
-                <button type="button" onClick={() => logout()} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-ink-50 dark:hover:bg-ink-800">
+                <PlainButton onClick={() => logout()} className="flex w-full items-center gap-2 px-4 py-2 text-sm text-red-600 hover:bg-ink-50 dark:hover:bg-ink-800">
                   <LogOut size={16} /> {t('Sign out')}
-                </button>
+                </PlainButton>
               </div>
             )}
           </div>

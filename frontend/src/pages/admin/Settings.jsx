@@ -79,7 +79,7 @@ export default function Settings() {
           <CardHeader title={t('Email signature')} />
           <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); savePref({ email_signature: signatureValue }).then(() => setSignature(null)); }}>
             <Field label={t('Signature')} hint={t('Added below every email you send from the Inbox.')}>
-              <Textarea rows={4} value={signatureValue} placeholder={t('Name\nRole — Bizloop Consulting\n+213 …')}
+              <Textarea rows={4} value={signatureValue} placeholder={t('Your name, role and phone number')}
                 onChange={(e) => setSignature(e.target.value)} />
             </Field>
             <Button type="submit" disabled={signature === null}>{t('Save')}</Button>

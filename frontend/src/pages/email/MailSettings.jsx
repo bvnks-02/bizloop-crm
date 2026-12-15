@@ -25,7 +25,7 @@ export default function MailSettings() {
         <CardHeader title={t('Email signature')} />
         <form className="space-y-4 p-5" onSubmit={(e) => { e.preventDefault(); save({ email_signature: value }).then(() => setSignature(null)); }}>
           <Field label={t('Signature')} hint={t('Added below every email you send from the Inbox.')}>
-            <Textarea rows={5} value={value} placeholder={t('Name\nRole — Bizloop Consulting\n+213 …')} onChange={(e) => setSignature(e.target.value)} />
+            <Textarea rows={5} value={value} placeholder={t('Your name, role and phone number')} onChange={(e) => setSignature(e.target.value)} />
           </Field>
           <Button type="submit" disabled={signature === null}>{t('Save')}</Button>
         </form>

@@ -105,6 +105,7 @@ export const FR_EXTRA = {
   'Your @bizloop.consulting email, in the same place as your clients and deals.': 'Votre messagerie @bizloop.consulting, au même endroit que vos clients et vos affaires.',
   'Sign in to Bizloop Mail with your CRM account.': 'Connectez-vous à Bizloop Mail avec votre compte CRM.',
   '(no subject)': '(sans objet)',
+  'Your name, role and phone number': 'Votre nom, votre fonction et votre téléphone',
 };
 
 export const AR_EXTRA = {
@@ -209,4 +210,5 @@ export const AR_EXTRA = {
   'Your @bizloop.consulting email, in the same place as your clients and deals.': 'بريدك @bizloop.consulting في المكان نفسه مع عملائك وصفقاتك.',
   'Sign in to Bizloop Mail with your CRM account.': 'سجّل الدخول إلى Bizloop Mail بحساب CRM الخاص بك.',
   '(no subject)': '(بدون موضوع)',
+  'Your name, role and phone number': 'اسمك ومنصبك ورقم هاتفك',
 };

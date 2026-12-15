@@ -6,7 +6,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import {
-  Badge, Button, ConfirmDialog, cx, Empty, ErrorBox, Field, IconButton, Input, Loading, Modal, Pagination, Select,
+  Badge, Button, ConfirmDialog, cx, Empty, ErrorBox, Field, IconButton, Input, Loading, Modal, Pagination, PlainButton, Select,
   Textarea, useToast,
 } from '../../components/ui';
 import { FormModal } from '../../components/ui/Form';
@@ -51,11 +51,11 @@ function FilePicker({ files, setFiles }) {
     <div className="flex flex-wrap items-center gap-2">
       <input ref={input} type="file" multiple className="hidden"
         onChange={(e) => { setFiles([...files, ...e.target.files]); e.target.value = ''; }} />
-      <Button type="button" size="sm" variant="secondary" icon={Paperclip} onClick={() => input.current.click()}>{t('Attach')}</Button>
+      <Button size="sm" variant="secondary" icon={Paperclip} onClick={() => input.current.click()}>{t('Attach')}</Button>
       {files.map((f, i) => (
         <span key={`${f.name}-${i}`} className="inline-flex items-center gap-1 rounded-full bg-ink-100 px-2.5 py-1 text-xs dark:bg-ink-800">
           {f.name} <span className="text-ink-400">{fileSize(f.size)}</span>
-          <button type="button" aria-label={t('Remove')} onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={12} /></button>
+          <PlainButton aria-label={t('Remove')} onClick={() => setFiles(files.filter((_, j) => j !== i))}><X size={12} /></PlainButton>
         </span>
       ))}
     </div>
@@ -69,7 +69,7 @@ function Recipients({ values, set, showCc, setShowCc }) {
       <Field label={t('To')} required>
         <div className="flex gap-2">
           <Input className="flex-1" value={values.to} placeholder="name@company.com, …" onChange={(e) => set('to', e.target.value)} />
-          {!showCc && <Button type="button" size="sm" variant="ghost" onClick={() => setShowCc(true)}>{t('Cc/Bcc')}</Button>}
+          {!showCc && <Button size="sm" variant="ghost" onClick={() => setShowCc(true)}>{t('Cc/Bcc')}</Button>}
         </div>
       </Field>
       {showCc && (
@@ -203,11 +203,12 @@ function TemplatesManager({ open, onClose, templates }) {
 // Sender HTML is untrusted: no allow-scripts (plus a CSP that forbids scripts), links open in a new tab.
 // allow-same-origin without allow-scripts only lets us measure the height; nothing in the frame can execute.
 function HtmlBody({ html }) {
+  const { t } = useI18n();
   const ref = useRef(null);
   const [height, setHeight] = useState(200);
   const doc = useMemo(() => '<!doctype html><html><head><meta charset="utf-8">'
     + '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; img-src https: data:; style-src \'unsafe-inline\'; font-src https: data:">'
-    + '<base target="_blank"><style>html,body{overflow:hidden}body{margin:0;font:14px/1.5 system-ui,sans-serif;color:#1f2937;word-wrap:break-word}img{max-width:100%;height:auto}</style>'
+    + '<base target="_blank"><style>html,body{overflow:hidden}body{margin:0;font:14px/1.5 system-ui,sans-serif;word-wrap:break-word}img{max-width:100%;height:auto}</style>'
     + `</head><body>${html}</body></html>`, [html]);
   const fit = () => {
     const d = ref.current?.contentDocument;
@@ -216,7 +217,7 @@ function HtmlBody({ html }) {
     [...d.images].forEach((img) => { if (!img.complete) img.addEventListener('load', fit, { once: true }); });
   };
   return (
-    <iframe ref={ref} title="message" srcDoc={doc} onLoad={fit} style={{ height }}
+    <iframe ref={ref} title={t('Message')} srcDoc={doc} onLoad={fit} style={{ height }}
       sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox"
       className="w-full rounded-lg bg-white" />
   );
@@ -231,7 +232,7 @@ function MessageCard({ m, expanded, onToggle, onAction }) {
   const save = (a) => download(a.url, undefined, a.filename).catch(() => toast(t('Download failed'), 'red'));
   return (
     <article className={cx('rounded-xl border border-ink-100 dark:border-ink-800', out && 'bg-brand/5')}>
-      <button type="button" onClick={onToggle} className="flex w-full items-start justify-between gap-3 p-4 text-start">
+      <PlainButton onClick={onToggle} className="flex w-full items-start justify-between gap-3 p-4 text-start">
         <div className="min-w-0">
           <p className="truncate text-sm font-semibold text-ink-900 dark:text-white">{who}</p>
           {expanded ? (
@@ -243,7 +244,7 @@ function MessageCard({ m, expanded, onToggle, onAction }) {
           ) : <p className="truncate text-xs text-ink-500">{m.body.slice(0, 140)}</p>}
         </div>
         <span className="shrink-0 text-xs text-ink-400" title={dateTime(m.created_at)}>{relative(m.created_at)}</span>
-      </button>
+      </PlainButton>
       {expanded && (
         <div className="space-y-4 px-4 pb-4">
           {m.body_html && !m.body ? <HtmlBody html={m.body_html} />
@@ -255,10 +256,10 @@ function MessageCard({ m, expanded, onToggle, onAction }) {
           {m.attachments?.length > 0 && (
             <div className="flex flex-wrap gap-2">
               {m.attachments.map((a) => (
-                <button key={a.id} type="button" onClick={() => save(a)}
+                <PlainButton key={a.id} onClick={() => save(a)}
                   className="inline-flex items-center gap-1.5 rounded-lg border border-ink-200 px-3 py-1.5 text-xs hover:bg-ink-50 dark:border-ink-700 dark:hover:bg-ink-800">
                   <Paperclip size={14} /> {a.filename} <span className="text-ink-400">{fileSize(a.size)}</span>
-                </button>
+                </PlainButton>
               ))}
             </div>
           )}
@@ -305,7 +306,7 @@ function Composer({ thread, mode, message, onDone }) {
       </div>
       <ErrorBox error={send.error} />
       {forward ? <Recipients values={values} set={set} showCc={showCc} setShowCc={setShowCc} /> : (
-        !showCc ? <Button type="button" size="sm" variant="ghost" onClick={() => setShowCc(true)}>{t('Add Cc/Bcc')}</Button> : (
+        !showCc ? <Button size="sm" variant="ghost" onClick={() => setShowCc(true)}>{t('Add Cc/Bcc')}</Button> : (
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Cc"><Input value={values.cc} onChange={(e) => set('cc', e.target.value)} /></Field>
             <Field label="Bcc"><Input value={values.bcc} onChange={(e) => set('bcc', e.target.value)} /></Field>
@@ -401,10 +402,10 @@ function ThreadRow({ r, selected, onSelect, active, onOpen, onStar }) {
       active && 'bg-brand/5 dark:bg-brand/10', !r.is_read && 'bg-white dark:bg-ink-900')} onClick={onOpen}>
       <input type="checkbox" className="mt-1 h-4 w-4 accent-brand" checked={selected} aria-label={t('Select')}
         onClick={(e) => e.stopPropagation()} onChange={(e) => onSelect(e.target.checked)} />
-      <button type="button" aria-label={r.is_starred ? t('Unstar') : t('Star')} className="mt-0.5"
+      <PlainButton aria-label={r.is_starred ? t('Unstar') : t('Star')} className="mt-0.5"
         onClick={(e) => { e.stopPropagation(); onStar(); }}>
         <Star size={16} className={r.is_starred ? 'fill-amber text-amber' : 'text-ink-300 group-hover:text-ink-400'} />
-      </button>
+      </PlainButton>
       <div className="min-w-0 flex-1">
         <div className="flex items-baseline justify-between gap-2">
           <p className={cx('truncate text-sm', r.is_read ? 'text-ink-600 dark:text-ink-300' : 'font-bold text-ink-900 dark:text-white')}>
@@ -474,12 +475,12 @@ export default function Mail() {
         {BOXES.map((b) => {
           const n = b.count ? counts[b.count] : (b.key === 'unread' ? counts.unread : undefined);
           return (
-            <button key={b.key} type="button" onClick={() => { go({ box: b.key }); if (id) closeThread(); }}
+            <PlainButton key={b.key} onClick={() => { go({ box: b.key }); if (id) closeThread(); }}
               className={cx('flex items-center gap-3 rounded-lg px-3 py-2 text-sm',
                 box === b.key ? 'bg-brand/10 font-semibold text-brand dark:bg-brand/20 dark:text-violet-300' : 'text-ink-600 hover:bg-ink-100 dark:text-ink-300 dark:hover:bg-ink-800')}>
               <b.icon size={16} /> <span className="flex-1 text-start">{t(b.label)}</span>
               {n > 0 && <span className="text-xs font-semibold">{n}</span>}
-            </button>
+            </PlainButton>
           );
         })}
         {addresses.length > 1 && (
@@ -503,10 +504,10 @@ export default function Mail() {
         </div>
         <div className="flex gap-1 overflow-x-auto border-b border-ink-100 px-2 py-1.5 md:hidden dark:border-ink-800">
           {BOXES.map((b) => (
-            <button key={b.key} type="button" onClick={() => go({ box: b.key })}
+            <PlainButton key={b.key} onClick={() => go({ box: b.key })}
               className={cx('shrink-0 rounded-full px-3 py-1 text-xs', box === b.key ? 'bg-brand text-white' : 'text-ink-600 dark:text-ink-300')}>
               {t(b.label)}{b.key === 'inbox' && counts.unread > 0 ? ` (${counts.unread})` : ''}
-            </button>
+            </PlainButton>
           ))}
         </div>
         {selected.length > 0 && (
