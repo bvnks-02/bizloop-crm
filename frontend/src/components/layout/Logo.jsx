@@ -1,4 +1,6 @@
-export default function Logo({ size = 32, withText = true, className = '' }) {
+import { PRODUCT } from '../../lib/host';
+
+export default function Logo({ size = 32, withText = true, className = '', product = PRODUCT }) {
   return (
     <span className={`inline-flex items-center gap-2.5 ${className}`}>
       <svg width={size} height={size} viewBox="0 0 40 40" aria-hidden>
@@ -14,7 +16,7 @@ export default function Logo({ size = 32, withText = true, className = '' }) {
       </svg>
       {withText && (
         <span className="font-display text-lg font-bold leading-none tracking-tight text-ink-900 dark:text-white">
-          Bizloop<span className="text-brand"> CRM</span>
+          Bizloop<span className="text-brand"> {product}</span>
         </span>
       )}
     </span>

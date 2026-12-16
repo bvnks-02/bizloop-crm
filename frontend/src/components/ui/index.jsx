@@ -33,6 +33,14 @@ export function Button({ variant = 'primary', size = 'md', loading, icon: Icon, 
   );
 }
 
+// Unstyled button for rows, menu items and chips whose layout Button's fixed heights don't fit.
+export function PlainButton({ className, ...props }) {
+  return (
+    <button type="button" {...props}
+      className={cx('rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/50', className)} />
+  );
+}
+
 export function IconButton({ icon: Icon, label, className, ...props }) {
   return (
     <button type="button" aria-label={label} title={label} {...props}

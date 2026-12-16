@@ -1,7 +1,7 @@
 import {
   Activity, BarChart3, Briefcase, Building2, CircleDollarSign, ClipboardList, FileText, FolderKanban, Handshake,
-  LayoutDashboard, Megaphone, Package, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Users, UserRound, Wallet,
-  Coins, X, Inbox,
+  LayoutDashboard, Mail, Megaphone, Package, Receipt, Repeat, ScrollText, Settings, ShieldCheck, Users, UserRound,
+  Wallet, Coins, X, Inbox,
 } from 'lucide-react';
 import { NavLink } from 'react-router-dom';
 import { useAuth } from '../../lib/auth';
@@ -11,7 +11,8 @@ import Logo from './Logo';
 
 export function navSections(can) {
   return [
-    { items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true }] },
+    { items: [{ to: '/', label: 'Dashboard', icon: LayoutDashboard, end: true },
+              { to: '/inbox', label: 'Inbox', icon: Mail }] },
     {
       label: 'Sales', show: can('sales'), items: [
         { to: '/leads', label: 'Leads', icon: Inbox },
