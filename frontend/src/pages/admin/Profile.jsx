@@ -7,6 +7,7 @@ import { date, money, number, sumMoney } from '../../lib/format';
 import { useItem, useList } from '../../lib/hooks';
 import { useI18n } from '../../lib/i18n';
 import { Ltr } from '../../components/ui/Bidi';
+import AccessTokens from '../../components/AccessTokens';
 
 export default function Profile() {
   const { t } = useI18n();
@@ -63,6 +64,7 @@ export default function Profile() {
           </ul>
         </Card>
       </div>
+      <AccessTokens />
       {editing && (
         <FormModal open onClose={() => setEditing(false)} title={t("Edit profile")} path="/auth/"
           initial={{ id: 'me', first_name: user.first_name, last_name: user.last_name, email: user.email, job_title: p.job_title, phone: p.phone, skills: p.skills }}
