@@ -1,0 +1,26 @@
+[project]
+name = "bizloop-mcp"
+version = "0.2.0"
+description = "MCP server for the Bizloop CRM: lets Claude, opencode and other MCP clients work with the CRM as you."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["mcp>=2.3,<3", "httpx>=0.27"]
+
+[project.optional-dependencies]
+test = ["pytest>=8", "pytest-asyncio>=0.24"]
+
+[project.scripts]
+bizloop-mcp = "bizloop_mcp.server:main"
+bizloop-mcp-setup = "bizloop_mcp.setup_cli:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/bizloop_mcp"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+testpaths = ["tests"]
