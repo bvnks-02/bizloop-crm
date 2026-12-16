@@ -952,6 +952,248 @@
     "notes"
    ]
   },
+  "email/addresses": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "address": {
+     "max_length": 254,
+     "required": true,
+     "type": "string(email)"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_active": {
+     "type": "boolean"
+    },
+    "label": {
+     "max_length": 80,
+     "type": "string"
+    },
+    "owner": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "role": {
+     "type": "any"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "email/templates": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "body": {
+     "required": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "created_by": {
+     "read_only": true,
+     "type": "object"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "name": {
+     "max_length": 120,
+     "required": true,
+     "type": "string"
+    },
+    "subject": {
+     "max_length": 255,
+     "type": "string"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "update",
+    "delete"
+   ],
+   "ordering": [],
+   "search": [
+    "name",
+    "subject"
+   ]
+  },
+  "email/threads": {
+   "actions": {
+    "bulk": {
+     "detail": false,
+     "methods": [
+      "POST"
+     ]
+    },
+    "compose": {
+     "detail": false,
+     "methods": [
+      "POST"
+     ]
+    },
+    "counts": {
+     "detail": false,
+     "methods": [
+      "GET"
+     ]
+    },
+    "delete-forever": {
+     "detail": true,
+     "methods": [
+      "DELETE"
+     ]
+    },
+    "flags": {
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "forward": {
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "messages": {
+     "detail": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "reply": {
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "account": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "account_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "address": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "address_label": {
+     "read_only": true,
+     "type": "string"
+    },
+    "contact": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "contact_name": {
+     "read_only": true,
+     "type": "string"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "folder": {
+     "enum": [
+      "INBOX",
+      "ARCHIVE",
+      "TRASH"
+     ],
+     "read_only": true,
+     "type": "enum"
+    },
+    "has_attachments": {
+     "read_only": true,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_read": {
+     "read_only": true,
+     "type": "boolean"
+    },
+    "is_starred": {
+     "read_only": true,
+     "type": "boolean"
+    },
+    "last_message": {
+     "read_only": true,
+     "type": "string"
+    },
+    "last_message_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "message_count": {
+     "read_only": true,
+     "type": "string"
+    },
+    "participants": {
+     "read_only": true,
+     "type": "string"
+    },
+    "subject": {
+     "read_only": true,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "address",
+    "is_read",
+    "is_starred",
+    "folder",
+    "contact",
+    "account"
+   ],
+   "operations": [
+    "list",
+    "retrieve"
+   ],
+   "ordering": [],
+   "search": [
+    "subject",
+    "messages__body",
+    "messages__from_address",
+    "messages__from_name",
+    "contact__first_name",
+    "contact__last_name",
+    "account__name"
+   ]
+  },
   "finance/accounts": {
    "actions": {},
    "description": "",
