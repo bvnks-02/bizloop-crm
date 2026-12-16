@@ -130,9 +130,9 @@ footer{font-size:14px;color:var(--mute)}
         <p class="note">Windows (PowerShell): <code>irm https://astral.sh/uv/install.ps1 | iex</code></p></div>
       <div class="step"><b>2</b><h3>GitHub access over SSH</h3><p>The repo is private. This must greet you by name; if not, ask for access to <code>bvnks-02/bizloop-crm</code> and add your SSH key to GitHub.</p>
         <div class="cmd"><pre id="c-ssh">ssh -T git@github.com</pre><button type="button" data-copy="c-ssh">Copy</button></div></div>
-      <div class="step"><b>3</b><h3>Your CRM login works</h3><p>Sign in once at <a href="https://bizloop-crm.vercel.app">bizloop-crm.vercel.app</a>. If it asks you to choose a new password, do that first, then run the setup.</p></div>
+      <div class="step"><b>3</b><h3>Create an access token</h3><p>Sign in at <a href="https://bizloop-crm.vercel.app">bizloop-crm.vercel.app</a> (choose a new password first if it asks), open <strong>Profile → Access tokens → New token</strong> and copy it: the setup asks for it. No “Access tokens” section yet? The CRM is not updated: add <code>--password</code> to the setup command and use your login instead.</p></div>
     </div>
-    <p style="margin-top:22px">Then run the setup command from the top of this page and restart Claude Desktop, Cursor or opencode if they were open. It supports <strong>Claude Code, Claude Desktop, opencode, Cursor and Codex</strong>. Your password is saved in a file only you can read (<code>~/.config/bizloop/password</code>), never in a shared or project file.</p>
+    <p style="margin-top:22px">Then run the setup command from the top of this page and restart Claude Desktop, Cursor or opencode if they were open. It supports <strong>Claude Code, Claude Desktop, opencode, Cursor and Codex</strong>. Your token is saved in a file only you can read (<code>~/.config/bizloop/token</code>), never in a shared or project file. Revoke it in the CRM at any time.</p>
   </div>
 </section>
 
@@ -161,7 +161,7 @@ footer{font-size:14px;color:var(--mute)}
     <div class="grid2">
       <div>
         <div class="rule"><i>!</i><div><strong>Keep tool approval on for changes.</strong> Let your agent run reads freely, but approve each <code>create_record</code>, <code>update_record</code> and <code>run_action</code> call. The agent changes the real CRM under your name.</div></div>
-        <div class="rule"><i>!</i><div><strong>Never share or commit your config.</strong> It points to your password file. Each person sets up with their own login, never a shared one.</div></div>
+        <div class="rule"><i>!</i><div><strong>Never share or commit your config.</strong> It points to your token file. Each person sets up with their own token, never a shared one.</div></div>
       </div>
       <div>
         <div class="rule"><i>!</i><div><strong>Deleting is off.</strong> Money records are voided with a reason, never deleted. Ask the CEO if you really need deletes.</div></div>
@@ -186,14 +186,14 @@ footer{font-size:14px;color:var(--mute)}
     </div>
     <p style="margin-top:18px">Update to the latest version, then restart your agent:</p>
     <div class="cmd"><pre id="c-up">uv tool upgrade bizloop-mcp</pre><button type="button" data-copy="c-up">Copy</button></div>
-    <p>Changed your CRM password? Run the setup command again. For hand-written configs (Claude Desktop, opencode, Cursor, Codex), see <code>mcp/README.md</code> in the repo.</p>
+    <p>Token expired, revoked, or you changed your password or signed out everywhere (that revokes tokens)? Create a new token and run the setup command again. For hand-written configs (Claude Desktop, opencode, Cursor, Codex), see <code>mcp/README.md</code> in the repo.</p>
   </div>
 </section>
 
 <section class="band" id="help">
   <div class="wrap">
     <h2>Troubleshooting</h2>
-    <details><summary>“Login check failed”</summary><p>Wrong username or password, or the account must choose a new password: sign in on the web app first. Five wrong tries in 15 minutes lock the account, so check before retrying.</p></details>
+    <details><summary>“Login check failed”</summary><p>With a token: it was mistyped, revoked or expired; create a new one in Profile → Access tokens. With <code>--password</code>: wrong username or password, or the account must choose a new password (sign in on the web app first). Five wrong passwords in 15 minutes lock the account, so check before retrying.</p></details>
     <details><summary>“Installing the server failed” or “Permission denied (publickey)”</summary><p>Your GitHub SSH access is missing. <code>ssh -T git@github.com</code> must work, and you need read access to <code>bvnks-02/bizloop-crm</code>.</p></details>
     <details><summary>opencode shows bizloop as failed or pending</summary><p>Restart opencode, then check <code>opencode mcp list</code>. The setup adds <code>"protocol": "legacy"</code> to the opencode entry; keep it. If your opencode is old and rejects that key, update opencode.</p></details>
     <details><summary>“Your role may not do this (403)”</summary><p>Your CRM role doesn’t allow it, same as in the web app. Ask someone with that role, or the CEO.</p></details>

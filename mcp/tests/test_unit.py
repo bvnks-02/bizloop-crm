@@ -111,7 +111,8 @@ async def test_unknown_filter_and_resource_are_refused_locally():
         assert err and 'cannot be filtered' in text
         err, text = await call(c, 'get_record', resource='admin', id=1)
         assert err and 'Unknown resource' in text
-    assert all(p == 'auth/login/' for _, p, _, _ in api.calls) or not api.calls
+    # Only sign-in and the catalog lookup: the refused calls never reached the CRM.
+    assert {p for _, p, _, _ in api.calls} <= {'auth/login/', 'meta/'}
 
 
 async def test_expired_access_token_is_refreshed_once():
@@ -180,3 +181,100 @@ async def test_download_file_writes_a_safe_name(tmp_path):
     assert not err
     assert out['path'].startswith(str(tmp_path)) and '/' not in out['path'][len(str(tmp_path)) + 1:]
     assert open(out['path'], 'rb').read() == b'%PDF-1.7 x'
+
+
+# --- personal access token and live catalog (spec 003 §7.5) ----------------------------------------------------
+
+TOKEN_ENV = {'BIZLOOP_TOKEN': 'bzl_x'}
+
+
+def token_client(api, **extra):
+    s = Settings.from_env({**TOKEN_ENV, **extra})
+    return Client(create_server(s, transport=httpx.MockTransport(api)))
+
+
+def test_token_replaces_username_and_password(tmp_path):
+    assert Settings.from_env(TOKEN_ENV).token == 'bzl_x'
+    f = tmp_path / 'token'
+    f.write_text('bzl_from_file\n')
+    assert Settings.from_env({'BIZLOOP_TOKEN_FILE': str(f)}).token == 'bzl_from_file'
+
+
+async def test_token_auth_skips_login():
+    api = FakeApi({'GET tasks/3/': (200, {'id': 3})})
+    async with token_client(api) as c:
+        err, out = await call(c, 'get_record', resource='tasks', id=3)
+    assert not err and out == {'id': 3}
+    assert all(p != 'auth/login/' for _, p, _, _ in api.calls)
+    assert {auth for *_, auth in api.calls} == {'Bearer bzl_x'}
+
+
+async def test_token_401_is_clear():
+    api = FakeApi({'GET tasks/3/': (401, {'detail': 'This access token is unknown, revoked or expired.'})})
+    async with token_client(api) as c:
+        err, text = await call(c, 'get_record', resource='tasks', id=3)
+    assert err and 'token' in text and 'revoked or expired' in text
+    assert [p for _, p, _, _ in api.calls].count('tasks/3/') == 1  # no refresh, no retry
+
+
+def live_meta(version, stages):
+    res = json.loads(json.dumps(catalog()['resources']))
+    res['deals']['fields']['stage']['enum'] = stages
+    return {'version': version, 'modules': {'sales': True, 'voice': False}, 'resources': res}
+
+
+class VersionedApi(FakeApi):
+    """Adds X-Config-Version to every response, like the CRM's middleware."""
+
+    def __init__(self, routes, version=7):
+        super().__init__(routes)
+        self.version = version
+
+    def __call__(self, request):
+        r = super().__call__(request)
+        r.headers['X-Config-Version'] = str(self.version)
+        return r
+
+
+async def test_catalog_from_meta():
+    api = VersionedApi({'GET meta/': (200, live_meta(7, ['NEW', 'DEMO']))})
+    async with token_client(api) as c:
+        err, out = await call(c, 'describe_resource', resource='deals')
+        assert not err and out['fields']['stage']['enum'] == ['NEW', 'DEMO']
+        err, me = await call(c, 'whoami')
+    assert me['mcp']['catalog_source'] == 'live' and me['modules']['voice'] is False
+    meta_calls = [params for _, p, params, _ in api.calls if p == 'meta/']
+    assert meta_calls == [{'include': 'resources'}]
+
+
+async def test_catalog_refetched_on_version_change():
+    metas = iter([live_meta(7, ['NEW']), live_meta(8, ['NEW', 'DEMO'])])
+    api = VersionedApi({'GET meta/': (200, lambda r: (200, next(metas)))})
+    async with token_client(api) as c:
+        err, out = await call(c, 'describe_resource', resource='deals')
+        assert out['fields']['stage']['enum'] == ['NEW']
+        api.version = 8  # an admin changed the configuration
+        await call(c, 'dashboard')
+        err, out = await call(c, 'describe_resource', resource='deals')
+        assert out['fields']['stage']['enum'] == ['NEW', 'DEMO']
+    assert [p for _, p, _, _ in api.calls].count('meta/') == 2
+
+
+async def test_old_server_falls_back_to_bundled():
+    api = FakeApi({'GET meta/': (404, {'detail': 'Not found.'})})
+    async with token_client(api) as c:
+        err, out = await call(c, 'list_resources')
+        assert not err and any(r['resource'] == 'deals' for r in out['results'])
+        err, me = await call(c, 'whoami')
+    assert me['mcp']['catalog_source'] == 'bundled'
+
+
+async def test_resource_hidden_by_role_says_so():
+    meta = live_meta(7, ['NEW'])
+    del meta['resources']['deals']  # what /api/meta/ sends a contributor
+    api = VersionedApi({'GET meta/': (200, meta)})
+    async with token_client(api) as c:
+        err, text = await call(c, 'list_records', resource='deals')
+        assert err and 'Your role may not do this (403)' in text
+        err, text = await call(c, 'list_records', resource='nonsense')
+        assert err and 'Unknown resource' in text

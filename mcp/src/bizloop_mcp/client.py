@@ -32,6 +32,7 @@ class Settings:
     base_url: str
     username: str
     password: str
+    token: str
     read_only: bool
     allow_delete: bool
     download_dir: Path
@@ -50,26 +51,33 @@ class Settings:
             raise ConfigError('BIZLOOP_URL uses plain http: your password and tokens would cross the network '
                               'unencrypted. Use the https address (default https://bizloop-crm.vercel.app), or set '
                               'BIZLOOP_ALLOW_INSECURE=1 if you accept that risk.')
+        token = (env.get('BIZLOOP_TOKEN') or '').strip()
+        if not token and env.get('BIZLOOP_TOKEN_FILE'):
+            token = _read_secret(env['BIZLOOP_TOKEN_FILE'], 'BIZLOOP_TOKEN_FILE')
         username = (env.get('BIZLOOP_USERNAME') or '').strip()
         password = env.get('BIZLOOP_PASSWORD') or ''
-        pw_file = env.get('BIZLOOP_PASSWORD_FILE')
-        if not password and pw_file:
-            try:
-                password = Path(pw_file).expanduser().read_text().strip()
-            except OSError as e:
-                raise ConfigError(f'Cannot read BIZLOOP_PASSWORD_FILE: {e}') from None
-        if not username or not password:
-            raise ConfigError('Set BIZLOOP_USERNAME and BIZLOOP_PASSWORD (or BIZLOOP_PASSWORD_FILE) to your Bizloop '
-                              'CRM login.')
+        if not password and env.get('BIZLOOP_PASSWORD_FILE'):
+            password = _read_secret(env['BIZLOOP_PASSWORD_FILE'], 'BIZLOOP_PASSWORD_FILE')
+        if not token and (not username or not password):
+            raise ConfigError('Set BIZLOOP_TOKEN (or BIZLOOP_TOKEN_FILE) to an access token from the CRM (Profile → '
+                              'Access tokens), or BIZLOOP_USERNAME and BIZLOOP_PASSWORD (or BIZLOOP_PASSWORD_FILE).')
         return cls(
             base_url=url,
             username=username,
             password=password,
+            token=token,
             read_only=_flag(env, 'BIZLOOP_READ_ONLY'),
             allow_delete=_flag(env, 'BIZLOOP_ALLOW_DELETE'),
             download_dir=Path(env.get('BIZLOOP_DOWNLOAD_DIR') or '~/Downloads/bizloop').expanduser(),
             timeout=float(env.get('BIZLOOP_TIMEOUT') or 60),
         )
+
+
+def _read_secret(path: str, name: str) -> str:
+    try:
+        return Path(path).expanduser().read_text().strip()
+    except OSError as e:
+        raise ConfigError(f'Cannot read {name}: {e}') from None
 
 
 def _flag(env, name: str) -> bool:
@@ -88,9 +96,12 @@ def _error_text(response: httpx.Response) -> str:
     return str(body)[:500]
 
 
-def explain(status: int, text: str, path: str) -> str:
+def explain(status: int, text: str, path: str, token: bool = False) -> str:
     if status == 400:
         return f'Rejected by the CRM (400): {text}'
+    if status == 401 and token:
+        return (f'Your access token was refused (401): {text} It may be revoked or expired: create a new one in the '
+                'CRM (Profile → Access tokens) and update BIZLOOP_TOKEN.')
     if status == 401:
         return f'Not signed in (401): {text}. Check BIZLOOP_USERNAME / BIZLOOP_PASSWORD.'
     if status == 403:
@@ -115,6 +126,7 @@ class BizloopClient:
         self._refresh: str | None = None
         self._lock = asyncio.Lock()
         self._login_failed: str | None = None
+        self.config_version: int | None = None  # from X-Config-Version: tells when /api/meta/ changed
 
     async def aclose(self):
         await self._http.aclose()
@@ -151,18 +163,26 @@ class BizloopClient:
 
     async def request(self, method: str, path: str, *, params: dict | None = None, json: Any = None,
                       raw: bool = False) -> Any:
-        if self._access is None:
-            await self._renew(None)
-        for attempt in (1, 2):
-            token = self._access
+        if self.settings.token:  # personal access token: no login, no refresh
             r = await self._http.request(method, path, params=params, json=json,
-                                         headers={'Authorization': f'Bearer {token}'})
-            if r.status_code == 401 and attempt == 1:
-                await self._renew(token)
-                continue
-            break
+                                         headers={'Authorization': f'Bearer {self.settings.token}'})
+        else:
+            if self._access is None:
+                await self._renew(None)
+            for attempt in (1, 2):
+                token = self._access
+                r = await self._http.request(method, path, params=params, json=json,
+                                             headers={'Authorization': f'Bearer {token}'})
+                if r.status_code == 401 and attempt == 1:
+                    await self._renew(token)
+                    continue
+                break
+        version = r.headers.get('x-config-version')
+        if version and version.isdigit():
+            self.config_version = int(version)
         if r.status_code >= 400:
-            raise ApiError(r.status_code, explain(r.status_code, _error_text(r), '/api/' + path))
+            raise ApiError(r.status_code, explain(r.status_code, _error_text(r), '/api/' + path,
+                                                  token=bool(self.settings.token)))
         if raw:
             return r
         if r.status_code == 204 or not r.content:

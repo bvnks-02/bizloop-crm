@@ -50,3 +50,10 @@ def test_password_file_is_private(tmp_path, monkeypatch):
     monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
     path = setup_cli.save_password('s3cret')
     assert path.read_text() == 's3cret' and oct(path.stat().st_mode & 0o777) == '0o600'
+
+
+def test_token_file_is_private(tmp_path, monkeypatch):
+    monkeypatch.setenv('XDG_CONFIG_HOME', str(tmp_path))
+    path = setup_cli.save_token('bzl_s3cret')
+    assert path.name == 'token'
+    assert path.read_text() == 'bzl_s3cret' and oct(path.stat().st_mode & 0o777) == '0o600'
