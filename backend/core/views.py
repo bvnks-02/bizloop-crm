@@ -1,16 +1,16 @@
 from django.contrib.auth import get_user_model
-from rest_framework import generics, permissions, status, viewsets
+from rest_framework import generics, mixins, permissions, status, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
 
-from .audit import AuditMixin, record, snapshot
+from .audit import AuditMixin, audited_update, record, snapshot
 from .models import AuditLog, Role
 from .permissions import CEOOnly, RolePermission
 from .roles import has_role, is_ceo
-from .serializers import (AuditLogSerializer, ChangePasswordSerializer, DirectoryUserSerializer, LoginSerializer,
+from .serializers import (AccessTokenSerializer, AuditLogSerializer, ChangePasswordSerializer, DirectoryUserSerializer, LoginSerializer,
                           MeSerializer, UserMiniSerializer, UserSerializer)
 
 User = get_user_model()
@@ -176,6 +176,45 @@ class AuditLogViewSet(viewsets.ReadOnlyModelViewSet):
 
     def get_queryset(self):
         return AuditLog.objects.select_related('actor')
+
+
+class AccessTokenViewSet(AuditMixin, mixins.ListModelMixin, mixins.CreateModelMixin, viewsets.GenericViewSet):
+    """Personal access tokens (spec 003 §6). Users manage their own; CEO/HR see and revoke everyone's.
+
+    The clear token appears only in the create response. A request authenticated by a token cannot create
+    tokens, so a leaked token cannot mint new ones.
+    """
+
+    serializer_class = AccessTokenSerializer
+    filterset_fields = ['user', 'scope']
+    pagination_class = None
+
+    def get_queryset(self):
+        from .models import PersonalAccessToken
+        qs = PersonalAccessToken.objects.select_related('user')
+        return qs if is_ceo(self.request.user) else qs.filter(user=self.request.user)
+
+    def create(self, request, *args, **kwargs):
+        from rest_framework.exceptions import PermissionDenied
+
+        from .models import PersonalAccessToken
+        if isinstance(request.auth, PersonalAccessToken):
+            raise PermissionDenied('Access tokens cannot create other tokens. Sign in to the web app.')
+        s = self.get_serializer(data=request.data)
+        s.is_valid(raise_exception=True)
+        d = s.validated_data
+        row, token = PersonalAccessToken.issue(request.user, d['name'], d.get('scope', 'write'),
+                                               d['days'] if 'days' in d else 90)
+        record(request.user, AuditLog.Action.CREATE, row, snapshot(row))
+        return Response({**self.get_serializer(row).data, 'token': token}, status=status.HTTP_201_CREATED)
+
+    @action(detail=True, methods=['post'])
+    def revoke(self, request, pk=None):
+        from django.utils import timezone
+        row = self.get_object()
+        if not row.revoked_at:
+            audited_update(request.user, row, revoked_at=timezone.now())
+        return Response(self.get_serializer(row).data)
 
 
 class HealthView(APIView):

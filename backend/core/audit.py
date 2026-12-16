@@ -20,7 +20,7 @@ def _value(v):
 
 
 # Never copied into the audit log (audit B2-02). Password changes are logged as `password: changed`.
-SECRET_FIELDS = {'password', 'telegram_link_code', 'telegram_chat_id', 'last_login'}
+SECRET_FIELDS = {'password', 'telegram_link_code', 'telegram_chat_id', 'last_login', 'token_hash'}
 
 
 def snapshot(instance):

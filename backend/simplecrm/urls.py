@@ -28,6 +28,7 @@ router.register('contact-statuses', crm_views.ContactStatusViewSet, basename='co
 # People & audit
 router.register('users', core_views.UserViewSet, basename='users')
 router.register('audit-log', core_views.AuditLogViewSet, basename='audit-log')
+router.register('auth/tokens', core_views.AccessTokenViewSet, basename='access-tokens')
 # Sales
 router.register('campaigns', sales_views.CampaignViewSet, basename='campaigns')
 router.register('services', sales_views.ServiceViewSet, basename='services')

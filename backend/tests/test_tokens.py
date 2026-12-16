@@ -96,3 +96,80 @@ class TokenAuthTests(BizloopTestCase):
         self.assertEqual(r.status_code, 200, r.data)
         self.client.force_authenticate(None)
         self.assertEqual(self.get('/api/auth/me/').status_code, 401)
+
+
+class TokenApiTests(BizloopTestCase):
+    URL = '/api/auth/tokens/'
+
+    def test_create_returns_token_once(self):
+        self.as_(Role.SALES)
+        r = self.client.post(self.URL, {'name': 'mcp', 'scope': 'read'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertTrue(r.data['token'].startswith('bzl_'))
+        self.assertEqual(r.data['scope'], 'read')
+        items = self.client.get(self.URL).data
+        items = items.get('results', items) if isinstance(items, dict) else items
+        self.assertEqual(len(items), 1)
+        self.assertNotIn('token', items[0])
+        self.assertNotIn('token_hash', items[0])
+
+    def test_create_without_expiry(self):
+        self.as_(Role.SALES)
+        r = self.client.post(self.URL, {'name': 'forever', 'days': None}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertIsNone(r.data['expires_at'])
+
+    def _list(self):
+        data = self.client.get(self.URL).data
+        return data.get('results', data) if isinstance(data, dict) else data
+
+    def test_list_only_own_tokens(self):
+        PersonalAccessToken.issue(self.users[Role.SALES], 'a')
+        PersonalAccessToken.issue(self.users[Role.CONTRIBUTOR], 'b')
+        self.as_(Role.CONTRIBUTOR)
+        self.assertEqual([t['name'] for t in self._list()], ['b'])
+        self.as_(Role.CEO)
+        self.assertEqual(sorted(t['name'] for t in self._list()), ['a', 'b'])
+
+    def test_revoke_own(self):
+        row, _ = PersonalAccessToken.issue(self.users[Role.SALES], 'a')
+        self.as_(Role.SALES)
+        self.assertEqual(self.client.post(f'{self.URL}{row.pk}/revoke/').status_code, 200)
+        row.refresh_from_db()
+        self.assertIsNotNone(row.revoked_at)
+
+    def test_cannot_revoke_others_token(self):
+        row, _ = PersonalAccessToken.issue(self.users[Role.SALES], 'a')
+        self.as_(Role.CONTRIBUTOR)
+        self.assertEqual(self.client.post(f'{self.URL}{row.pk}/revoke/').status_code, 404)
+
+    def test_ceo_can_revoke_any(self):
+        row, _ = PersonalAccessToken.issue(self.users[Role.SALES], 'a')
+        self.as_(Role.CEO)
+        self.assertEqual(self.client.post(f'{self.URL}{row.pk}/revoke/').status_code, 200)
+
+    def test_no_edit_or_delete(self):
+        row, _ = PersonalAccessToken.issue(self.users[Role.SALES], 'a')
+        self.as_(Role.SALES)
+        # No detail route exists (list/create/revoke only), so edits and deletes never reach a view.
+        self.assertIn(self.client.patch(f'{self.URL}{row.pk}/', {'name': 'x'}, format='json').status_code, (404, 405))
+        self.assertIn(self.client.delete(f'{self.URL}{row.pk}/').status_code, (404, 405))
+        row.refresh_from_db()
+        self.assertEqual(row.name, 'a')
+
+    def test_token_cannot_create_tokens(self):
+        _, token = PersonalAccessToken.issue(self.users[Role.SALES], 'a')
+        r = self.client.post(self.URL, {'name': 'b'}, format='json', HTTP_AUTHORIZATION=f'Bearer {token}')
+        self.assertEqual(r.status_code, 403)
+
+    def test_create_and_revoke_audited(self):
+        from core.models import AuditLog
+        self.as_(Role.SALES)
+        pk = self.client.post(self.URL, {'name': 'mcp'}, format='json').data['id']
+        self.client.post(f'{self.URL}{pk}/revoke/')
+        logs = AuditLog.objects.filter(model='core.personalaccesstoken', object_id=str(pk)).order_by('id')
+        self.assertEqual([lg.action for lg in logs], [AuditLog.Action.CREATE, AuditLog.Action.UPDATE])
+        self.assertNotIn('token_hash', logs[0].changes)
+
+    def test_unauthenticated_refused(self):
+        self.assertEqual(self.client.get(self.URL).status_code, 401)

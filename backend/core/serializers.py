@@ -296,3 +296,20 @@ class CompanySettingsSerializer(serializers.ModelSerializer):
         if len(set(values.values())) < len(names):
             raise serializers.ValidationError({'invoice_prefix': 'Each document series needs its own prefix.'})
         return attrs
+
+
+class AccessTokenSerializer(serializers.ModelSerializer):
+    """A personal access token without its secret. `days` (default 90, null = never) only on create."""
+
+    days = serializers.IntegerField(write_only=True, required=False, allow_null=True, min_value=1, max_value=3650)
+    user_name = serializers.SerializerMethodField()
+
+    class Meta:
+        from .models import PersonalAccessToken
+        model = PersonalAccessToken
+        fields = ['id', 'user', 'user_name', 'name', 'prefix', 'scope', 'days', 'expires_at', 'last_used_at',
+                  'revoked_at', 'created_at']
+        read_only_fields = ['id', 'user', 'prefix', 'expires_at', 'last_used_at', 'revoked_at', 'created_at']
+
+    def get_user_name(self, obj):
+        return obj.user.get_full_name() or obj.user.username
