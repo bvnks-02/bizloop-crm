@@ -3,7 +3,7 @@ from django.db import transaction
 from rest_framework import serializers
 from rest_framework_simplejwt.serializers import TokenObtainPairSerializer
 
-from .models import AuditLog, Profile, Role
+from .models import AuditLog, Profile
 from .roles import has_role, is_ceo, role_of
 
 User = get_user_model()
@@ -198,23 +198,8 @@ class MeSerializer(serializers.ModelSerializer):
         return role_of(obj)
 
     def get_permissions(self, obj):
-        from .roles import (CRM_WRITE_ROLES, DELIVERY_GLOBAL_ROLES, DELIVERY_MANAGE_ROLES, FINANCE_ROLES,
-                            PAYOUT_APPROVER_ROLES, SALES_READ_ROLES, SALES_ROLES, head_branch_of)
-        r = role_of(obj)
-        return {
-            'finance': r in FINANCE_ROLES,
-            'sales': r in SALES_READ_ROLES,
-            'sales_write': r in (SALES_READ_ROLES - {Role.COO}),
-            'crm_write': r in CRM_WRITE_ROLES,
-            'billing': r in SALES_ROLES,
-            'delivery_all': r in DELIVERY_GLOBAL_ROLES,
-            'delivery_manage': r in DELIVERY_MANAGE_ROLES or head_branch_of(obj) is not None,
-            'people_manage': is_ceo(obj),
-            'audit': is_ceo(obj),
-            'approve_payouts': has_role(obj, PAYOUT_APPROVER_ROLES),
-            'ceo': is_ceo(obj),
-            'head_branch': head_branch_of(obj),
-        }
+        from config.meta import permission_flags
+        return permission_flags(obj)
 
     def validate_email(self, value):
         return validate_unique_email(value, self.instance)

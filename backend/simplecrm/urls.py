@@ -17,6 +17,8 @@ from notifications.views import NotificationViewSet
 from sales import views as sales_views
 from voice.views import VoiceConfirmView, VoiceStatusView, VoiceView
 
+from config.views import MetaView  # noqa: E402
+
 router = DefaultRouter()
 # Existing CRM resources (baseline 001)
 router.register('accounts', crm_views.AccountViewSet, basename='accounts')
@@ -67,6 +69,7 @@ api = [
     path('company/', core_views.CompanySettingsView.as_view(), name='company-settings'),
     path('company/logo/', core_views.CompanyLogoView.as_view(), name='company-logo'),
     path('health/', core_views.HealthView.as_view(), name='health'),
+    path('meta/', MetaView.as_view(), name='meta'),
     path('search/', SearchView.as_view(), name='search'),
     path('dashboard/', DashboardView.as_view(), name='dashboard'),
     path('finance/reports/<str:report>/', finance_views.ReportView.as_view(), name='finance-report'),
