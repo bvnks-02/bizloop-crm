@@ -48,38 +48,16 @@ Personal access tokens (`bzl_…`) authenticate the MCP without storing password
 
 ---
 
-### Task 1: Bring the MCP server onto this branch with a fresh catalog
+### Task 1: Land PR #2 on `main` first (owner action, ask before doing it)
 
-**Files:**
-- Merge: branch `pr-2-mcp` (fetched from `origin pull/2/head`) into `feat/admin-configuration`
-- Regenerate: `mcp/src/bizloop_mcp/catalog.json`
+PR #2 is merged on its own so the team install is not blocked by this branch's review.
 
-**Interfaces:**
-- Produces: `mcp/` package exactly as PR #2, with a catalog that includes `email/addresses`, `email/threads`, `email/templates`.
+- [ ] **Step 1 (needs the owner's OK: pushes to Houdaifa's PR branch `feat/mcp-server`)**: on `feat/mcp-server`, merge `main`, run `mcp/scripts/build-catalog.sh`; expected diff adds `email/addresses`, `email/threads`, `email/templates`. Commit "MCP: rebuild catalog with the Bizloop Mail endpoints" and push.
+- [ ] **Step 2**: CI on PR #2 green (`MCP server tests and catalog`, backend, frontend).
+- [ ] **Step 3 (owner's OK: merges PR #2 into `main`)**: merge PR #2.
+- [ ] **Step 4**: `git switch feat/admin-configuration && git rebase main` → the branch now contains `mcp/`; MCP tests `18 passed`.
 
-- [ ] **Step 1: Merge the PR branch**
-
-Run: `git fetch origin pull/2/head:pr-2-mcp && git merge --no-ff pr-2-mcp -m "Merge PR #2 (MCP server) into admin-configuration"`
-Expected: merge without conflicts (verified with `git merge-tree` on 2026-12-16).
-
-- [ ] **Step 2: Rebuild the catalog**
-
-Run: `mcp/scripts/build-catalog.sh && git diff --stat -- mcp/src/bizloop_mcp/catalog.json`
-Expected: `wrote …/catalog.json` and a diff that adds the three `email/*` resources.
-
-- [ ] **Step 3: Run MCP and backend tests**
-
-Run: `cd mcp && pip install -e ".[test]" && pytest -q tests` → `18 passed` (e2e skipped without a server).
-Run: backend full suite → all pass.
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add mcp/src/bizloop_mcp/catalog.json
-git commit -m "MCP: rebuild catalog with the Bizloop Mail endpoints"
-```
-
-Note for the owner: merging PR #2 on GitHub itself is the owner's action; this branch carries it either way.
+Tasks 2–7 and 9 do not depend on `mcp/`; only Task 8 does. If PR #2 is still open when Task 8 starts, stop and ask.
 
 ---
 
@@ -107,6 +85,8 @@ Note for the owner: merging PR #2 on GitHub itself is the owner's action; this b
   - `test_token_stored_hashed`: `token_hash != token` and `token not in str(model_to_dict(row))`.
   - `test_last_used_written_once_per_minute`: two requests within 60 s → `last_used_at` unchanged after the second (freeze with `unittest.mock.patch('django.utils.timezone.now')`).
   - `test_jwt_still_works`: login via `/api/auth/login/` and use the access token → 200.
+  - `test_expired_or_garbage_jwt_is_401_not_403`: `HTTP_AUTHORIZATION='Bearer garbage'` on `/api/accounts/` → 401 and a `WWW-Authenticate` header (the web app and the MCP refresh only on 401).
+  - `test_sign_out_everywhere_revokes_tokens` and `test_password_change_revokes_tokens`: after `POST /api/auth/logout/ {"everywhere": true}` (or the endpoint/flag the existing "sign out everywhere" uses; check `LogoutView`) and after `POST /api/auth/change-password/`, the token answers 401.
 
 - [ ] **Step 2: Run to verify failure**
 
@@ -114,7 +94,7 @@ Run: `.venv/bin/python manage.py test tests.test_tokens --parallel 1` → errors
 
 - [ ] **Step 3: Implement the model, migration and authentication class**
 
-Lookup by `token_hash` with `select_related('user__profile')`; refuse revoked/expired/inactive with `AuthenticationFailed`; refuse unsafe methods for `read` scope with `PermissionDenied('This token is read-only.')`; reuse `ALLOWED_WHILE_MUST_CHANGE` from the same module; update `last_used_at` with a queryset `.update()` only when null or older than 60 s.
+Implement `authenticate_header(self, request) -> 'Bearer realm="api"'` (DRF takes the header from the **first** authentication class; without it every 401 becomes 403). Lookup by `token_hash` with `select_related('user__profile')`; refuse revoked/expired/inactive with `AuthenticationFailed`; refuse unsafe methods for `read` scope with `PermissionDenied('This token is read-only.')`; reuse `ALLOWED_WHILE_MUST_CHANGE` from the same module; update `last_used_at` with a queryset `.update()` only when null or older than 60 s. **[CLAUDE] Tokens end with sessions**: the code paths that bump `Profile.session_version` (password change, "sign out everywhere", deactivation; see `core.authentication.end_sessions`) also set `revoked_at` on the user's live tokens, matching audit B1-04/B2-04.
 
 - [ ] **Step 4: Run tests** → `tests.test_tokens` pass; full suite pass.
 
@@ -168,13 +148,15 @@ Lookup by `token_hash` with `select_related('user__profile')`; refuse revoked/ex
 
 **Files:**
 - Create: `backend/config/__init__.py`, `apps.py`, `models.py`, `registry.py`, `choice_sets.py`, `migrations/0001_initial.py` (model + data migration creating the row `pk=1, version=1`)
-- Modify: `backend/simplecrm/settings.py` (`INSTALLED_APPS += ['config']`; `CONFIG_VERSION_CHECK_INTERVAL = float(os.environ.get('CONFIG_VERSION_CHECK_INTERVAL', '1'))`)
+- Modify: `backend/simplecrm/settings.py` (`INSTALLED_APPS += ['config']`; `CONFIG_VERSION_CHECK_INTERVAL = float(os.environ.get('CONFIG_VERSION_CHECK_INTERVAL', '1'))`, and when running tests (`'test' in sys.argv`, as the test secret key already does) `CONFIG_VERSION_CHECK_INTERVAL = 3600` so the middleware adds 0 queries in every test)
+- Modify: `backend/tests/base.py` (`BizloopTestCase.setUp` calls `config.registry.reset()`)
 - Test: `backend/tests/test_config_registry.py`
 
 **Interfaces:**
 - Produces:
   - `ConfigVersion(models.Model)`: `version` PositiveBigIntegerField(default=1). Single row `pk=1`.
-  - `config.registry.bump() -> int`: `UPDATE … SET version = version + 1` with `F()`, inside the caller's transaction; resets this worker's snapshot; returns the new version.
+  - `config.registry.bump() -> int`: `UPDATE … SET version = version + 1` with `F()`, inside the caller's transaction; returns the new version; updates this worker's cached version/snapshot only in `transaction.on_commit` (a rolled-back config write must not leave the worker on a version the DB never committed).
+  - `config.registry.reset() -> None`: clears this worker's cached state (tests).
   - `config.registry.current_version() -> int`: worker-cached, re-read from DB when `time.monotonic()` passed `CONFIG_VERSION_CHECK_INTERVAL`; creates the row (version 1) if missing.
   - `config.registry.get() -> Snapshot` where `Snapshot` is a frozen dataclass: `version: int`, `choices: dict[str, list[dict]]` (each option `{'code', 'label': {'en', 'fr', 'ar'}, 'meaning', 'order', 'color', 'active', 'system'}`).
   - `config.choice_sets.CHOICE_SETS: dict[str, tuple[type[TextChoices], str | None]]` — set key → (TextChoices class, capability flag required or `None`). Phase 1 keys: `deal.stage`, `lead.status`, `lead.source`, `task.status`, `task.priority`, `project.status`, `activity.type`, `role`, `branch` (capability `None`); `quote.status`, `invoice.status`, `payment.method` (`'sales'`); `transaction.kind`, `category.kind`, `money_account.kind`, `recurring.frequency`, `commission.base`, `commission.status` (`'finance'`). Labels: `en` = TextChoices label; `fr`/`ar` = `None` in Phase 1 (frontend falls back to `t(en)`); `meaning`/`color` = `None`; `order` = index × 10; `active`/`system` = `True`.
@@ -184,6 +166,7 @@ Lookup by `token_hash` with `select_related('user__profile')`; refuse revoked/ex
   - `test_missing_row_serves_version_1`: delete all `ConfigVersion` rows → `current_version() == 1` and the row exists again.
   - `test_other_worker_sees_bump`: simulate a second worker by snapshotting `registry._state` copy, bump via `ConfigVersion.objects.update(version=F('version') + 1)`, then `get().version` reflects it.
   - `test_interval_caches_version`: with `CONFIG_VERSION_CHECK_INTERVAL=60`, after one `current_version()` call, `assertNumQueries(0)` for a second call.
+  - `test_rolled_back_bump_not_cached`: inside `transaction.atomic()` call `bump()` then raise; afterwards `current_version()` equals the version before.
   - `test_choice_sets_match_textchoices`: for each key in `CHOICE_SETS`, codes in `get().choices[key]` equal `[c.value for c in cls]` in order.
 - [ ] **Step 2: Run to verify failure** → `ModuleNotFoundError: config`.
 - [ ] **Step 3: Implement** the app as specified (module-level `_state = {'version': None, 'checked_at': 0.0, 'snapshot': None}`; thread-safe enough for gunicorn sync workers; guard with `threading.Lock` anyway).
@@ -206,7 +189,7 @@ Lookup by `token_hash` with `select_related('user__profile')`; refuse revoked/ex
 - Produces:
   - `config.meta.permission_flags(user) -> dict` — moved verbatim from `MeSerializer.get_permissions` (same keys and values).
   - `config.meta.build_meta(user) -> dict` with keys `version`, `user` (`id`, `role`, `branch`), `permissions`, `modules` (Phase 1: `{'sales': True, 'delivery': True, 'finance': flags['finance'], 'voice': True, 'email': True}`), `choices` (only sets whose capability is `None` or true in `permissions`), `custom_fields` (`{}`), `lookups` (`{'contact-statuses': '/api/contact-statuses/', 'contact-sources': '/api/contact-sources/', 'activity-statuses': '/api/activity-statuses/'}`).
-  - `MetaView` (IsAuthenticated): JSON of `build_meta`; `ETag: "<version>-<user id>"`; `If-None-Match` equal → 304 empty.
+  - `MetaView` (IsAuthenticated): JSON of `build_meta`; `ETag: "<version>-<user id>-<role>-<branch>"` (role/branch edits do not bump the config version); `If-None-Match` equal → 304 empty.
   - Middleware sets `X-Config-Version` on every response whose path starts with `/api/` (uses `current_version()`, no extra query inside the interval).
 
 - [ ] **Step 1: Write failing tests** (`MetaTests(BizloopTestCase)`):
@@ -215,6 +198,7 @@ Lookup by `token_hash` with `select_related('user__profile')`; refuse revoked/ex
   - `test_contributor_gets_no_finance_or_sales_sets`: `'transaction.kind'`, `'invoice.status'` absent; `permissions['finance'] is False`.
   - `test_me_permissions_unchanged`: for every role, `/api/auth/me/` `permissions` equals a literal expected dict captured from the current implementation **before** the move (write this test first, against today's code, and keep it).
   - `test_etag_304`: second GET with `HTTP_IF_NONE_MATCH` = first `ETag` → 304; after `bump()` → 200.
+  - `test_etag_changes_with_role`: change the user's `Profile.role` → same `If-None-Match` → 200 with the new role's choice sets.
   - `test_header_on_api_responses`: `GET /api/accounts/` has `X-Config-Version` equal to `current_version()`.
   - `MetaPerformanceTests.test_meta_queries_and_size`: warm `GET /api/meta/` as CEO runs ≤ 3 queries (auth + profile) and `len(gzip.compress(r.content)) < 20_000`.
 - [ ] **Step 2: Run to verify failure** → 404 on `/api/meta/`.
