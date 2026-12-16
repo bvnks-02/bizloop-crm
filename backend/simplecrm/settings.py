@@ -135,6 +135,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        'core.authentication.PersonalAccessTokenAuthentication',  # first: supplies WWW-Authenticate (401 not 403)
         'core.authentication.SessionAwareJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [

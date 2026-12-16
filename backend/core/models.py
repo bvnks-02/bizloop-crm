@@ -151,3 +151,48 @@ class CompanySettings(models.Model):
     def load(cls):
         obj, _ = cls.objects.get_or_create(pk=1)
         return obj
+
+
+class PersonalAccessToken(models.Model):
+    """A long-lived token that acts as its user, for the MCP server and scripts (spec 003 §6).
+
+    Only the SHA-256 of the token is stored; the clear token is shown once, when it is issued. A `read` token is
+    refused on every write. Ending a user's sessions (password change, "sign out everywhere") revokes their tokens.
+    """
+
+    PREFIX = 'bzl_'
+
+    class Scope(models.TextChoices):
+        READ = 'read', 'Read only'
+        WRITE = 'write', 'Read and write'
+
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='access_tokens', on_delete=models.CASCADE)
+    name = models.CharField(max_length=80)
+    prefix = models.CharField(max_length=12, db_index=True)
+    token_hash = models.CharField(max_length=64, unique=True)
+    scope = models.CharField(max_length=5, choices=Scope.choices, default=Scope.WRITE)
+    expires_at = models.DateTimeField(null=True, blank=True)
+    last_used_at = models.DateTimeField(null=True, blank=True)
+    revoked_at = models.DateTimeField(null=True, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f'{self.name} ({self.prefix}…)'
+
+    @staticmethod
+    def hash(token):
+        import hashlib
+        return hashlib.sha256(token.encode()).hexdigest()
+
+    @classmethod
+    def issue(cls, user, name, scope='write', days=90):
+        from datetime import timedelta
+
+        from django.utils import timezone
+        token = cls.PREFIX + secrets.token_urlsafe(32)
+        row = cls.objects.create(user=user, name=name, scope=scope, prefix=token[:12], token_hash=cls.hash(token),
+                                 expires_at=timezone.now() + timedelta(days=days) if days else None)
+        return row, token
