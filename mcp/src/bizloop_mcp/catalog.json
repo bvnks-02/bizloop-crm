@@ -338,6 +338,81 @@
     "model"
    ]
   },
+  "auth/tokens": {
+   "actions": {
+    "revoke": {
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "Personal access tokens (spec 003 §6). Users manage their own; CEO/HR see and revoke everyone's.",
+   "extra_filters": {},
+   "fields": {
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "days": {
+     "nullable": true,
+     "type": "integer"
+    },
+    "expires_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "last_used_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "name": {
+     "max_length": 80,
+     "required": true,
+     "type": "string"
+    },
+    "prefix": {
+     "read_only": true,
+     "type": "string"
+    },
+    "revoked_at": {
+     "nullable": true,
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "scope": {
+     "enum": [
+      "read",
+      "write"
+     ],
+     "type": "enum"
+    },
+    "user": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "user_name": {
+     "read_only": true,
+     "type": "string"
+    }
+   },
+   "filters": [
+    "user",
+    "scope"
+   ],
+   "operations": [
+    "list",
+    "create"
+   ],
+   "ordering": [],
+   "search": []
+  },
   "campaigns": {
    "actions": {},
    "description": "",

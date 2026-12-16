@@ -90,3 +90,63 @@ class MetaPerformanceTests(BizloopTestCase):
             r = self.client.get('/api/meta/')
         self.assertEqual(r.status_code, 200)
         self.assertLess(len(gzip.compress(r.content)), 20_000)
+
+
+class ResourcesTests(BizloopTestCase):
+    """The API description the MCP reads (spec 003 §7.2, §7.3)."""
+
+    def test_resources_match_bundled_catalog(self):
+        import json
+        from pathlib import Path
+
+        from config.resources import build_resources
+        bundled = json.loads((Path(__file__).resolve().parents[2] / 'mcp/src/bizloop_mcp/catalog.json').read_text())
+        built = json.loads(json.dumps(build_resources()))
+        self.assertLessEqual(set(bundled['resources']), set(built))  # new endpoints may be added
+        for name in bundled['resources']:
+            self.assertEqual(built[name], bundled['resources'][name], name)
+
+    def resources(self, role):
+        self.as_(role)
+        r = self.client.get('/api/meta/', {'include': 'resources'})
+        self.assertEqual(r.status_code, 200)
+        return r.data['resources']
+
+    def test_contributor_resources_exclude_finance(self):
+        res = self.resources(Role.CONTRIBUTOR)
+        self.assertFalse([k for k in res if k.startswith('finance/')])
+        for k in ('invoices', 'payments', 'quotes'):
+            self.assertNotIn(k, res)
+        self.assertIn('tasks', res)
+
+    def test_sales_sees_finance_transactions_with_void_action(self):
+        res = self.resources(Role.SALES)
+        self.assertTrue(res['finance/transactions']['actions']['void']['description'].startswith('Body: {reason}'))
+
+    def test_operations_follow_role(self):
+        res = self.resources(Role.COO)  # COO reads deals but may not write them
+        self.assertIn('list', res['deals']['operations'])
+        self.assertNotIn('create', res['deals']['operations'])
+
+    def test_enums_come_from_registry(self):
+        res = self.resources(Role.SALES)
+        self.assertEqual(res['deals']['fields']['stage']['enum'],
+                         ['NEW', 'CONTACTED', 'BRIEF', 'QUOTE_SENT', 'NEGOTIATION', 'WON', 'LOST'])
+
+    def test_resources_etag_differs(self):
+        self.as_(Role.SALES)
+        plain = self.client.get('/api/meta/')['ETag']
+        full = self.client.get('/api/meta/', {'include': 'resources'})['ETag']
+        self.assertNotEqual(plain, full)
+
+    def test_resources_cold_build_under_300ms(self):
+        import os
+        import time
+
+        from config.resources import build_resources
+        if os.environ.get('CI'):
+            self.skipTest('timing is not meaningful on shared CI runners')
+        build_resources.cache_clear()
+        t = time.perf_counter()
+        build_resources()
+        self.assertLess(time.perf_counter() - t, 0.3)

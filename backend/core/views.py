@@ -5,6 +5,7 @@ from rest_framework.response import Response
 from rest_framework.throttling import ScopedRateThrottle
 from rest_framework.views import APIView
 from rest_framework_simplejwt.views import TokenObtainPairView
+from drf_spectacular.utils import extend_schema
 
 from .audit import AuditMixin, audited_update, record, snapshot
 from .models import AuditLog, Role
@@ -162,6 +163,7 @@ class UserViewSet(UserAuditMixin, viewsets.ModelViewSet):
         end_sessions(instance)
         record(self.request.user, AuditLog.Action.UPDATE, instance, {'is_active': [True, False]})
 
+    @extend_schema(description='id, name and role of every active user: use it to find assignee/owner ids.')
     @action(detail=False, methods=['get'])
     def mini(self, request):
         qs = self.filter_queryset(self.get_queryset().filter(is_active=True))

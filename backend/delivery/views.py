@@ -3,6 +3,7 @@ from rest_framework import viewsets
 from rest_framework.decorators import action
 from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 
 from core.audit import AuditMixin
 from core.csvio import CSVExportMixin
@@ -78,6 +79,7 @@ class ProjectViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
                 notify(instance.owner, f'You own project: {instance.name}', '', Notification.Kind.ASSIGNED,
                        f'/projects/{instance.pk}')
 
+    @extend_schema(description='Revenue, costs and margin of the project. Finance roles only.')
     @action(detail=True, methods=['get'])
     def economics(self, request, pk=None):
         if not can_see_finance(request.user):
@@ -113,6 +115,8 @@ class ChecklistItemViewSet(AuditMixin, viewsets.ModelViewSet):
         super().perform_destroy(instance)
 
 
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter('mine', int, description='1 = only tasks assigned to me'),
+                                       OpenApiParameter('overdue', int, description='1 = only overdue tasks')]))
 class TaskViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
     serializer_class = TaskSerializer
     search_fields = ['title', 'description', 'project__name']
@@ -199,6 +203,7 @@ class TaskViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
             notify(instance.reviewer, f'Ready for review: {instance.title}', '', Notification.Kind.ASSIGNED,
                    f'/tasks/{instance.pk}')
 
+    @extend_schema(description='Tasks grouped by status (max 200 per column). Accepts the same filters as the tasks list.')
     @action(detail=False, methods=['get'])
     def board(self, request):
         """Tasks grouped by status for the kanban board (max 200 per column)."""
@@ -209,6 +214,7 @@ class TaskViewSet(AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
             out[status] = TaskSerializer(items, many=True, context={'request': request}).data
         return Response(out)
 
+    @extend_schema(description='GET lists the comments; POST body: {body}. Notifies the assignee and reviewer.')
     @action(detail=True, methods=['get', 'post'])
     def comments(self, request, pk=None):
         task = self.get_object()
