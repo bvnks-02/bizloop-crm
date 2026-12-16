@@ -59,6 +59,7 @@ INSTALLED_APPS = [
     'notifications',
     'voice',
     'email_inbox',
+    'config',
 ]
 
 MIDDLEWARE = [
@@ -189,6 +190,10 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAdminUser'] if not DEBUG else [],
 }
+
+# Configuration registry (spec 003 §7.1): how often a worker re-reads ConfigVersion. Tests check once an hour, so
+# the version query never shows up in query counts; registry tests override it to 0.
+CONFIG_VERSION_CHECK_INTERVAL = 3600.0 if TESTING else float(os.environ.get('CONFIG_VERSION_CHECK_INTERVAL', '1'))
 
 CACHES = {
     'default': {

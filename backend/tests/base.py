@@ -22,6 +22,11 @@ class BizloopTestCase(APITestCase):
             cls.users[role] = User.objects.get(pk=u.pk)
         cls.contrib2 = User.objects.create_user(username='contrib2', password='x', first_name='Other')
 
+    def setUp(self):
+        super().setUp()
+        from config import registry
+        registry.reset()  # the test database rolls back after each test; the worker cache must too
+
     def as_(self, role):
         user = self.users[role] if isinstance(role, str) else role
         self.client.force_authenticate(user)

@@ -12,6 +12,7 @@ from .base import BizloopTestCase
 
 class TokenAuthTests(BizloopTestCase):
     def setUp(self):
+        super().setUp()
         self.sales = self.users[Role.SALES]
         self.row, self.token = PersonalAccessToken.issue(self.sales, 'mcp', 'write')
 
