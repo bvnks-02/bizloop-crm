@@ -60,3 +60,13 @@ Append-only. Newest at the bottom.
 - PR: https://github.com/bvnks-02/bizloop-crm/pull/2 (base main).
 - Team guide page (private artifact, owner shares it): https://claude.ai/artifact/1WhPkfPBQC3HFmkUVc214Z ; source docs/mcp/team-guide.html.
 - Windows path of the setup (bin/bizloop-mcp.exe, %APPDATA% configs) is coded but NOT tested on Windows.
+
+## 2026-12-16 MCP 0.3.0 (spec 003, branch feat/admin-configuration)
+- PR #2 merged to main after rebuilding the catalog with the Bizloop Mail endpoints (460e703, CI green).
+- Sign-in with personal access tokens (`BIZLOOP_TOKEN` / `BIZLOOP_TOKEN_FILE`); setup asks for a token, `--password`
+  keeps the old flow for CRM versions without tokens (production until this branch is deployed).
+- Catalog read live from `/api/meta/?include=resources`, refetched when `X-Config-Version` changes; 404 → bundled
+  `catalog.json` (`whoami.mcp.catalog_source`). Action hints moved from `build_catalog.py` to `@extend_schema` on the
+  views. CI no longer checks catalog freshness (the bundled copy is only a fallback).
+- A resource left out of the user's live catalog answers "Your role may not do this (403)" instead of "Unknown".
+- CONFIRMED: unit 26 passed; e2e vs this branch's backend 3 passed (1 slow skipped); token whoami → catalog_source live.

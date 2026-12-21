@@ -52,20 +52,24 @@ FilterValue = str | int | float | bool | list[str | int]
 
 @cache
 def catalog() -> dict:
+    """The bundled API description: the fallback for a CRM that predates /api/meta/."""
     return json.loads(resources.files(__package__).joinpath('catalog.json').read_text(encoding='utf-8'))
 
 
-def get_res(name: str) -> dict:
+def get_res(cat: dict, name: str) -> dict:
     name = name.strip().strip('/')
-    res = catalog()['resources'].get(name)
+    res = cat.get(name)
     if res is None:
-        raise ToolError(f'Unknown resource {name!r}. Known: {", ".join(sorted(catalog()["resources"]))}.')
+        if name in catalog()['resources']:  # exists in the API, left out of this user's /api/meta/
+            raise ToolError(f'Your role may not do this (403): {name} is not available to your CRM role.')
+        raise ToolError(f'Unknown resource {name!r}. Known: {", ".join(sorted(cat))}.')
     return res
 
 
-def require(res_name: str, op: str):
-    if op not in get_res(res_name)['operations']:
-        raise ToolError(f'{res_name} does not support {op}. It supports: {", ".join(get_res(res_name)["operations"])}.')
+def require(cat: dict, res_name: str, op: str):
+    ops = get_res(cat, res_name)['operations']
+    if op not in ops:
+        raise ToolError(f'{res_name} does not support {op}. It supports: {", ".join(ops)}.')
 
 
 def query_value(v: FilterValue) -> str:
@@ -76,8 +80,8 @@ def query_value(v: FilterValue) -> str:
     return str(v)
 
 
-def build_params(res_name: str, filters: dict[str, FilterValue] | None) -> dict[str, str]:
-    res = get_res(res_name)
+def build_params(cat: dict, res_name: str, filters: dict[str, FilterValue] | None) -> dict[str, str]:
+    res = get_res(cat, res_name)
     allowed = set(res['filters']) | set(res['extra_filters'])
     params = {}
     for k, v in (filters or {}).items():
@@ -99,6 +103,32 @@ class Tools:
 
     def __init__(self, client: BizloopClient):
         self.client = client
+        self._catalog: dict | None = None
+        self._catalog_version: int | None = None
+        self.catalog_source: str | None = None  # 'live' (/api/meta/) or 'bundled' (catalog.json)
+        self.modules: dict | None = None
+
+    async def catalog(self) -> dict:
+        """Resources as the CRM describes them for this user, refetched when X-Config-Version moves."""
+        if self._catalog is not None and (self.client.config_version is None
+                                          or self.client.config_version == self._catalog_version):
+            return self._catalog
+        try:
+            meta = await self.client.request('GET', 'meta/', params={'include': 'resources'})
+        except ApiError as e:
+            if e.status != 404:
+                raise ToolError(str(e)) from None
+            meta = None
+        except Exception as e:  # network, timeout, TLS
+            raise ToolError(f'Could not reach the CRM at {self.client.settings.base_url}: {type(e).__name__}: {e}') \
+                from None
+        if isinstance(meta, dict) and isinstance(meta.get('resources'), dict):
+            self._catalog, self.catalog_source = meta['resources'], 'live'
+            self._catalog_version, self.modules = meta.get('version'), meta.get('modules')
+        else:  # a CRM version without /api/meta/
+            self._catalog, self.catalog_source = catalog()['resources'], 'bundled'
+            self._catalog_version, self.modules = self.client.config_version, None
+        return self._catalog
 
     async def call(self, method: str, path: str, **kw) -> dict:
         try:
@@ -116,20 +146,24 @@ class Tools:
     async def whoami(self) -> dict:
         """The signed-in CRM user: name, role, branch and permission flags. Call this first."""
         me = await self.call('GET', 'auth/me/')
+        await self.catalog()
         s = self.client.settings
+        me['modules'] = self.modules
         me['mcp'] = {'server': s.base_url, 'read_only': s.read_only, 'delete_enabled': s.allow_delete,
-                     'mcp_version': __version__}
+                     'mcp_version': __version__, 'catalog_source': self.catalog_source,
+                     'auth': 'token' if s.token else 'password'}
         return me
 
     async def list_resources(self) -> dict:
         """Every CRM resource this server can reach, with its operations and custom actions."""
+        cat = await self.catalog()
         return {'results': [{'resource': name, 'description': r['description'], 'operations': r['operations'],
-                             'actions': sorted(r['actions'])} for name, r in sorted(catalog()['resources'].items())]}
+                             'actions': sorted(r['actions'])} for name, r in sorted(cat.items())]}
 
     async def describe_resource(self, resource: ResourceName) -> dict:
         """Fields (type, required, enum values, read-only), filters, search fields, ordering and actions of a
         resource. Read it before create_record, update_record or run_action."""
-        res = get_res(resource)
+        res = get_res(await self.catalog(), resource)
         return {'resource': resource.strip('/'), **res}
 
     # --- reads -----------------------------------------------------------------------------------------------
@@ -148,8 +182,9 @@ class Tools:
             description='Keep only these keys of each record (id is always kept) to save context.')] = None,
     ) -> dict:
         """List records of a resource, newest or best-ranked first, scoped to what your role may see."""
-        require(resource, 'list')
-        params = build_params(resource, filters)
+        cat = await self.catalog()
+        require(cat, resource, 'list')
+        params = build_params(cat, resource, filters)
         params.update(page=str(page), page_size=str(page_size))
         if search:
             params['search'] = search
@@ -162,7 +197,7 @@ class Tools:
 
     async def get_record(self, resource: ResourceName, id: RecordId) -> dict:
         """One record by id, with its nested details (lines, payments, assignee...)."""
-        require(resource, 'retrieve')
+        require(await self.catalog(), resource, 'retrieve')
         return await self.call('GET', f'{resource.strip("/")}/{id}/')
 
     async def search(self, q: Annotated[str, Field(min_length=2, description='Name, email, phone or number.')]) -> dict:
@@ -222,7 +257,7 @@ class Tools:
     ) -> dict:
         """Create a record. Returns the saved record; field errors come back as "field: message"."""
         self._check_write()
-        require(resource, 'create')
+        require(await self.catalog(), resource, 'create')
         return await self.call('POST', f'{resource.strip("/")}/', json=data)
 
     async def update_record(
@@ -233,7 +268,7 @@ class Tools:
     ) -> dict:
         """Change some fields of a record (PATCH: other fields stay as they are)."""
         self._check_write()
-        require(resource, 'update')
+        require(await self.catalog(), resource, 'update')
         if not data:
             raise ToolError('Nothing to change: data is empty.')
         return await self.call('PATCH', f'{resource.strip("/")}/{id}/', json=data)
@@ -243,7 +278,7 @@ class Tools:
         self._check_write()
         if not self.client.settings.allow_delete:
             raise ToolError('Deleting is turned off for this MCP server (set BIZLOOP_ALLOW_DELETE=1 to allow it).')
-        require(resource, 'delete')
+        require(await self.catalog(), resource, 'delete')
         await self.call('DELETE', f'{resource.strip("/")}/{id}/')
         return {'deleted': True, 'resource': resource, 'id': id}
 
@@ -262,10 +297,11 @@ class Tools:
         """Run a resource's custom action: convert a lead, move a deal, issue/void an invoice, pay a commission,
         comment on a task, read a kanban board or pipeline. describe_resource lists each one with its body."""
         res_name = resource.strip('/')
-        act = get_res(res_name)['actions'].get(action)
+        cat = await self.catalog()
+        act = get_res(cat, res_name)['actions'].get(action)
         if act is None:
             raise ToolError(f'{res_name} has no action {action!r}. Actions: '
-                            f'{", ".join(sorted(get_res(res_name)["actions"])) or "none"}.')
+                            f'{", ".join(sorted(get_res(cat, res_name)["actions"])) or "none"}.')
         if act.get('file'):
             raise ToolError(f'{action} returns a file: use download_file.')
         verb = method or ('POST' if data is not None and 'POST' in act['methods'] else act['methods'][0])
@@ -278,7 +314,7 @@ class Tools:
         if not act['detail'] and id is not None:
             raise ToolError(f'{action} acts on the whole list: leave id out.')
         path = f'{res_name}/{id}/{action}/' if act['detail'] else f'{res_name}/{action}/'
-        params = build_params(res_name, filters) if filters else None
+        params = build_params(cat, res_name, filters) if filters else None
         return await self.call(verb, path, params=params, json=(data or {}) if verb == 'POST' else None)
 
     async def download_file(
@@ -292,13 +328,14 @@ class Tools:
     ) -> dict:
         """Download a PDF, receipt or export to the local download folder and return its path."""
         res_name = resource.strip('/')
-        act = get_res(res_name)['actions'].get(action)
+        cat = await self.catalog()
+        act = get_res(cat, res_name)['actions'].get(action)
         if not act or not act.get('file'):
             raise ToolError(f'{res_name} has no file action {action!r}.')
         if act['detail'] and id is None:
             raise ToolError(f'{action} needs the record id.')
         path = f'{res_name}/{id}/{action}/' if act['detail'] else f'{res_name}/{action}/'
-        params = build_params(res_name, filters) if filters else None
+        params = build_params(cat, res_name, filters) if filters else None
         r = await self.call('GET', path, params=params, raw=True)
         name = _filename(r.headers.get('content-disposition', ''), f'{res_name.replace("/", "-")}-{id or action}')
         folder = self.client.settings.download_dir

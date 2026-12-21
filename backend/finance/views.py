@@ -12,6 +12,7 @@ from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from drf_spectacular.utils import extend_schema
 
 from core.audit import AuditLog, AuditMixin, record, snapshot
 from core.csvio import CSVExportMixin
@@ -83,6 +84,7 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
     def get_create_kwargs(self):
         return {'created_by': self.request.user}
 
+    @extend_schema(description='Body: {reason} (required). Payment and commission transactions are voided from their own record instead.')
     @action(detail=True, methods=['post'])
     def void(self, request, pk=None):
         tx = self.get_object()
@@ -119,6 +121,7 @@ class TransactionViewSet(CSVExportMixin, FinanceViewSet):
             return resp
         return FileResponse(tx.receipt.open('rb'), filename=filename)
 
+    @extend_schema(description='Body: {from_account, to_account, amount, date (YYYY-MM-DD), description?}. Creates the two linked transactions.')
     @action(detail=False, methods=['post'])
     def transfer(self, request):
         s = TransferSerializer(data=request.data)
@@ -157,6 +160,7 @@ class RecurringExpenseViewSet(FinanceViewSet):
     queryset = RecurringExpense.objects.select_related('category', 'money_account')
     pagination_class = None
 
+    @extend_schema(description='No body. Creates the proposals for recurring expenses that fell due.')
     @action(detail=False, methods=['post'])
     def run(self, request):
         return Response({'created': len(services.run_recurring())})
@@ -170,6 +174,7 @@ class RecurringProposalViewSet(viewsets.ReadOnlyModelViewSet):
                                                         'decided_by')
     filterset_fields = ['status', 'recurring']
 
+    @extend_schema(description='Body: {amount?, date?, money_account?}. Records the expense.')
     @action(detail=True, methods=['post'])
     def confirm(self, request, pk=None):
         s = ConfirmRecurringSerializer(data=request.data)
@@ -184,6 +189,7 @@ class RecurringProposalViewSet(viewsets.ReadOnlyModelViewSet):
         record(request.user, AuditLog.Action.UPDATE, proposal, {'status': ['PENDING', 'CONFIRMED']})
         return Response(self.get_serializer(self.get_queryset().get(pk=proposal.pk)).data)
 
+    @extend_schema(description='Body: {reason} (required).')
     @action(detail=True, methods=['post'])
     def skip(self, request, pk=None):
         note = (request.data.get('reason') or '').strip()
@@ -202,6 +208,7 @@ class BudgetViewSet(FinanceViewSet):
     queryset = Budget.objects.select_related('category')
     pagination_class = None
 
+    @extend_schema(description='Spent vs budget per category for the current period.')
     @action(detail=False, methods=['get'])
     def status(self, request):
         return Response(services.budget_status())
@@ -247,6 +254,7 @@ class CommissionViewSet(FinanceViewSet):
     def _locked(self, pk):
         return Commission.objects.select_for_update(of=('self',)).select_related('project', 'contributor').get(pk=pk)
 
+    @extend_schema(description='No body. Only a PENDING commission; CEO only.')
     @action(detail=True, methods=['post'])
     def approve(self, request, pk=None):
         self._check_approver(self.get_object())
@@ -264,6 +272,7 @@ class CommissionViewSet(FinanceViewSet):
                                                               'amount': str(c.amount)})
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
+    @extend_schema(description='Body: {reason} (required).')
     @action(detail=True, methods=['post'])
     def cancel(self, request, pk=None):
         reason = (request.data.get('reason') or '').strip()
@@ -283,6 +292,7 @@ class CommissionViewSet(FinanceViewSet):
             record(request.user, AuditLog.Action.UPDATE, c, {'status': [before, 'CANCELLED'], 'reason': reason})
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
+    @extend_schema(description='Body: {money_account (id), amount?}. Marks paid and creates the expense.')
     @action(detail=True, methods=['post'])
     def pay(self, request, pk=None):
         self._check_approver(self.get_object())
@@ -309,6 +319,7 @@ class CommissionViewSet(FinanceViewSet):
         notify(c.contributor, f'Commission paid: {money(payout.amount)}', c.project.name, link='/profile')
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
+    @extend_schema(description='Body: {payout (id), reason}. CEO only.')
     @action(detail=True, methods=['post'])
     def reverse(self, request, pk=None):
         """Reverse one payout (wrong account or amount): CEO only, reason required (audit B5-04)."""

@@ -75,8 +75,6 @@ jobs:
           cache: pip
           cache-dependency-path: backend/requirements.txt
       - run: pip install -r backend/requirements.txt
-      - name: Catalog matches the API (run mcp/scripts/build-catalog.sh after API changes)
-        run: PYTHON=python mcp/scripts/build-catalog.sh && git diff --exit-code -- mcp/src/bizloop_mcp/catalog.json
       - run: pip install -e "mcp[test]"
       - run: pytest -q mcp/tests
 

@@ -1,8 +1,9 @@
 # Bizloop CRM MCP server
 
 Connects AI agents (Claude Code, Claude Desktop, opencode, Cursor, Codex, anything that speaks MCP) to the Bizloop
-CRM. The agent acts **as you**: it signs in with your CRM login, so it sees and changes exactly what your role allows
-in the web app, and every change lands in the audit log under your name.
+CRM. The agent acts **as you**: it signs in with your personal access token, so it sees and changes exactly what
+your role allows in the web app, and every change lands in the audit log under your name. It reads the CRM's live
+description (`/api/meta/?include=resources`), so lists and fields the admin changes show up without an update.
 
 ## Quick setup (one command)
 
@@ -12,10 +13,12 @@ Needs [`uv`](https://docs.astral.sh/uv/getting-started/installation/) and SSH ac
 uvx --refresh --from "git+ssh://git@github.com/bvnks-02/bizloop-crm.git#subdirectory=mcp" bizloop-mcp-setup
 ```
 
-It asks for your CRM login, checks it once, saves the password to a file only you can read
-(`~/.config/bizloop/password`), installs the server (`uv tool install`), and adds it to every agent it finds:
-Claude Code, Claude Desktop, Cursor, opencode, Codex. Existing configs are merged (a `.bak-bizloop` copy is kept); files with comments are left alone.
-Options: `--read-only`, `--clients claude-code,opencode`, `--ref <branch>`. Run it again after a password change.
+First create a token in the CRM: **Profile → Access tokens → New token** (read-only or read and write, 30 days to
+never). The setup asks for it, checks it once, saves it to a file only you can read (`~/.config/bizloop/token`),
+installs the server (`uv tool install`), and adds it to every agent it finds: Claude Code, Claude Desktop, Cursor,
+opencode, Codex. Existing configs are merged (a `.bak-bizloop` copy is kept); files with comments are left alone.
+Options: `--read-only`, `--clients claude-code,opencode`, `--ref <branch>`, `--password` (sign in with username and
+password instead, for a CRM version without access tokens). Run it again with a new token when yours expires.
 
 The manual setup per agent follows below.
 
@@ -45,8 +48,8 @@ budgets, commissions), notifications, users, audit-log, and the lookup lists.
 - [`uv`](https://docs.astral.sh/uv/getting-started/installation/) (it brings Python):
   `curl -LsSf https://astral.sh/uv/install.sh | sh`
 - Read access to `github.com/bvnks-02/bizloop-crm` over SSH (the repo is private): `ssh -T git@github.com` must greet you.
-- Your Bizloop CRM username (or email) and password. If the web app asks you to choose a new password at first
-  sign-in, do that there first.
+- A personal access token from the CRM (Profile → Access tokens). If the web app asks you to choose a new password
+  at first sign-in, do that there first.
 
 Install the server once (the setup command does this for you):
 
@@ -62,23 +65,24 @@ Update later with `uv tool upgrade bizloop-mcp`, then restart your agent. Do not
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `BIZLOOP_USERNAME` | (required) | Your CRM username or email |
-| `BIZLOOP_PASSWORD` | (required) | Your CRM password. Or `BIZLOOP_PASSWORD_FILE` = path to a file that holds it (`chmod 600`) |
+| `BIZLOOP_TOKEN` | (required) | Your access token (`bzl_…`). Or `BIZLOOP_TOKEN_FILE` = path to a file that holds it (`chmod 600`) |
+| `BIZLOOP_USERNAME` / `BIZLOOP_PASSWORD` | | Instead of a token, for a CRM without access tokens. `BIZLOOP_PASSWORD_FILE` = path to a file that holds the password |
 | `BIZLOOP_URL` | `https://bizloop-crm.vercel.app` | The CRM address. Plain `http://` is refused except for localhost (`BIZLOOP_ALLOW_INSECURE=1` overrides) |
 | `BIZLOOP_READ_ONLY` | off | `1` = the agent can only read: no create/update tools, no POST actions |
 | `BIZLOOP_ALLOW_DELETE` | off | `1` = add the `delete_record` tool |
 | `BIZLOOP_DOWNLOAD_DIR` | `~/Downloads/bizloop` | Where `download_file` saves files |
 | `BIZLOOP_TIMEOUT` | `60` | Seconds per request |
 
-Your password ends up in a local config file. Keep that file private: prefer `BIZLOOP_PASSWORD_FILE`, and never
-commit a config that contains it (use user-level config, not a project file in a repo). A wrong password is tried
-**once** per server start, then the server stops trying, so it cannot lock your account (5 failures in 15 minutes do).
+Keep the token private: prefer `BIZLOOP_TOKEN_FILE`, and never commit a config that contains it (use user-level
+config, not a project file in a repo). If it leaks, revoke it in the CRM (Profile → Access tokens): it stops working at
+once. A read-only token cannot write even if the server is not started read-only. With a password instead, a wrong
+password is tried **once** per server start, so it cannot lock your account (5 failures in 15 minutes do).
 
 ## Claude Code
 
 ```bash
 claude mcp add bizloop -s user \
-  -e BIZLOOP_USERNAME=you@bizloop.dz -e BIZLOOP_PASSWORD_FILE=$HOME/.config/bizloop/password \
+  -e BIZLOOP_TOKEN_FILE=$HOME/.config/bizloop/token \
   -- "$(which bizloop-mcp)"
 claude mcp get bizloop      # Status: ✔ Connected
 ```
@@ -95,8 +99,7 @@ Settings → Developer → Edit Config (`claude_desktop_config.json`), then rest
     "bizloop": {
       "command": "/Users/you/.local/bin/bizloop-mcp",
       "env": {
-        "BIZLOOP_USERNAME": "you@bizloop.dz",
-        "BIZLOOP_PASSWORD_FILE": "/Users/you/.config/bizloop/password"
+        "BIZLOOP_TOKEN_FILE": "/Users/you/.config/bizloop/token"
       }
     }
   }
@@ -117,8 +120,7 @@ In `~/.config/opencode/opencode.json` (all projects) or a project's `opencode.js
       "type": "local",
       "command": ["/home/you/.local/bin/bizloop-mcp"],
       "environment": {
-        "BIZLOOP_USERNAME": "you@bizloop.dz",
-        "BIZLOOP_PASSWORD_FILE": "/home/you/.config/bizloop/password"
+        "BIZLOOP_TOKEN_FILE": "/home/you/.config/bizloop/token"
       },
       "enabled": true,
       "protocol": "legacy"
@@ -142,7 +144,7 @@ with "the initialize handshake is not accepted". If an older opencode rejects th
 ```toml
 [mcp_servers.bizloop]
 command = "/home/you/.local/bin/bizloop-mcp"
-env = { BIZLOOP_USERNAME = "you@bizloop.dz", BIZLOOP_PASSWORD_FILE = "/home/you/.config/bizloop/password" }
+env = { BIZLOOP_TOKEN_FILE = "/home/you/.config/bizloop/token" }
 ```
 
 ## Not supported yet: claude.ai in the browser and the mobile apps
@@ -159,8 +161,11 @@ Those only take remote MCP servers (an HTTPS URL with OAuth sign-in). This serve
 - **Confirm writes.** The server instructions tell the agent to confirm with you before moving money, changing a
   deal stage, issuing or voiding a document, or deleting. Clients that ask before every tool call (Claude Code,
   Claude Desktop) add a second check; leave that on for `create_record`, `update_record` and `run_action`.
-- Signing out everywhere or changing your password in the web app ends the MCP's session too; the server signs in
-  again with the configured password on its next call.
+- Signing out everywhere or changing your password in the web app revokes your access tokens too: create a new one
+  and run the setup again. (With a password instead, the server signs in again on its next call.)
+- **Live catalog.** `whoami` shows `catalog_source`: `live` (from the CRM) or `bundled` (a CRM version without
+  `/api/meta/`; the copy shipped with the server is used). The server refetches the catalog when the CRM's
+  configuration version changes.
 
 ## Development
 
@@ -170,15 +175,16 @@ uv venv && uv pip install -e ".[test]"
 .venv/bin/pytest -q                      # unit tests (fake API)
 ```
 
-The tool catalog (`src/bizloop_mcp/catalog.json`) is generated from the backend, because production serves
-`/api/schema/` to admins only. **Regenerate it after any API change** (CI fails when it is stale):
+The server reads the tool catalog live from the CRM (`/api/meta/?include=resources`, built by
+`backend/config/resources.py`). `src/bizloop_mcp/catalog.json` is only the fallback for a CRM version that predates
+`/api/meta/`; refresh it now and then with:
 
 ```bash
 mcp/scripts/build-catalog.sh             # uses backend/.venv
 ```
 
-Custom-action notes (request bodies the generated schema gets wrong) and hand-read query parameters live in
-`scripts/build_catalog.py` (`ACTION_HINTS`, `EXTRA_FILTERS`).
+Custom-action notes (request bodies) and hand-read query parameters live next to the views, as
+`@extend_schema(description=…)` and `OpenApiParameter`, so the API docs, the web app and the MCP read the same text.
 
 ### End-to-end test against a real backend
 

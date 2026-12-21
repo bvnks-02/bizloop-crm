@@ -8,6 +8,7 @@ from django.utils import timezone
 from rest_framework import serializers, viewsets
 from rest_framework.decorators import action
 from rest_framework.response import Response
+from drf_spectacular.utils import OpenApiParameter, extend_schema, extend_schema_view
 
 from core.audit import AuditLog, AuditMixin, audited_update, diff, record, snapshot
 from core.csvio import CSVExportMixin, CSVImportMixin
@@ -93,6 +94,7 @@ class LeadViewSet(BranchScopedMixin, AuditMixin, CSVExportMixin, CSVImportMixin,
             notify(instance.owner, f'Lead reassigned to you: {instance.name}', '', Notification.Kind.ASSIGNED,
                    f'/leads/{instance.pk}')
 
+    @extend_schema(description='Body: fields of the account/contact/deal to create (all optional; defaults come from the lead). Creates account + contact + deal and marks the lead CONVERTED.')
     @action(detail=True, methods=['post'])
     def convert(self, request, pk=None):
         """Turn a lead into an account + contact + deal in one step."""
@@ -172,6 +174,7 @@ class DealViewSet(BranchScopedMixin, AuditMixin, CSVExportMixin, viewsets.ModelV
         notify(deal.owner, f'Deal won: {deal.title}', f'{deal.value} DA', Notification.Kind.DEAL,
                f'/deals/{deal.pk}')
 
+    @extend_schema(description='Body: {stage, position?, lost_reason?}. Moving to WON creates the project; LOST needs lost_reason.')
     @action(detail=True, methods=['post'])
     def move(self, request, pk=None):
         """Kanban move: change stage and/or position."""
@@ -182,6 +185,7 @@ class DealViewSet(BranchScopedMixin, AuditMixin, CSVExportMixin, viewsets.ModelV
         self.perform_update(s)
         return Response(s.data)
 
+    @extend_schema(description='Count and value per stage. Accepts the same filters as the deals list.')
     @action(detail=False, methods=['get'])
     def pipeline(self, request):
         """Totals per stage for the kanban header and dashboard."""
@@ -228,6 +232,7 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
             raise serializers.ValidationError('Only draft quotes can be deleted.')
         super().perform_destroy(instance)
 
+    @extend_schema(description='No body. Only a SENT or ACCEPTED quote; returns the new draft invoice.')
     @action(detail=True, methods=['post'], url_path='to-invoice')
     def to_invoice(self, request, pk=None):
         self.get_object()  # permission + 404
@@ -257,6 +262,7 @@ class QuoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
         return Response(InvoiceSerializer(inv, context={'request': request}).data, status=201)
 
 
+@extend_schema_view(list=extend_schema(parameters=[OpenApiParameter('overdue', int, description='1 = only issued invoices past their due date')]))
 class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet):
     permission_classes = [FinancePermission]
     serializer_class = InvoiceSerializer
@@ -289,6 +295,7 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
             raise serializers.ValidationError('Only draft invoices can be deleted; void it instead.')
         super().perform_destroy(instance)
 
+    @extend_schema(description='No body. Only a DRAFT with at least one line and a total above zero; assigns the number.')
     @action(detail=True, methods=['post'])
     def issue(self, request, pk=None):
         self.get_object()
@@ -311,6 +318,7 @@ class InvoiceViewSet(PDFMixin, AuditMixin, CSVExportMixin, viewsets.ModelViewSet
             record(request.user, AuditLog.Action.UPDATE, inv, diff(before, snapshot(inv)))
         return Response(self.get_serializer(self.get_queryset().get(pk=pk)).data)
 
+    @extend_schema(description='Body: {reason} (required). Drafts are deleted instead.')
     @action(detail=True, methods=['post'])
     def void(self, request, pk=None):
         self.get_object()
@@ -348,6 +356,7 @@ class PaymentViewSet(AuditMixin, viewsets.ModelViewSet):
     def perform_create(self, serializer):
         record_payment(serializer, self.request.user)
 
+    @extend_schema(description='Body: {reason} (required). Reverses the linked income transaction.')
     @action(detail=True, methods=['post'])
     def void(self, request, pk=None):
         reason = (request.data.get('reason') or '').strip()
@@ -392,6 +401,7 @@ class CreditNoteViewSet(PDFMixin, AuditMixin, viewsets.ModelViewSet):
             raise serializers.ValidationError('An issued credit note is kept for the records.')
         super().perform_destroy(instance)
 
+    @extend_schema(description='No body. Issues a draft credit note.')
     @action(detail=True, methods=['post'])
     def issue(self, request, pk=None):
         issue_credit_note(self.get_object(), request.user)

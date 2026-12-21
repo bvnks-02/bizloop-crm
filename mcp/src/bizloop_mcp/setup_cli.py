@@ -1,7 +1,9 @@
 """One-command setup for a teammate: `uvx --refresh --from <source> bizloop-mcp-setup`.
 
-Asks for the CRM login, checks it once against the CRM, saves the password to a private file, installs the server
-as a uv tool and registers it in every agent found on this computer: Claude Code, Claude Desktop, Cursor, opencode and Codex.
+Asks for a personal access token (CRM → Profile → Access tokens), checks it once against the CRM, saves it to a private
+file, installs the server as a uv tool and registers it in every agent found on this computer: Claude Code, Claude
+Desktop, Cursor, opencode and Codex. `--password` signs in with username and password instead (CRM versions without
+access tokens).
 """
 from __future__ import annotations
 
@@ -53,17 +55,25 @@ def config_dir() -> Path:
     return Path(os.environ.get('XDG_CONFIG_HOME') or Path.home() / '.config') / 'bizloop'
 
 
-def save_password(password: str) -> Path:
+def _save_secret(name: str, value: str) -> Path:
     folder = config_dir()
     folder.mkdir(parents=True, exist_ok=True)
-    target = folder / 'password'
+    target = folder / name
     fd = os.open(target, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
     with os.fdopen(fd, 'w') as f:
-        f.write(password)
+        f.write(value)
     if platform.system() != 'Windows':
         os.chmod(folder, 0o700)
         os.chmod(target, 0o600)
     return target
+
+
+def save_password(password: str) -> Path:
+    return _save_secret('password', password)
+
+
+def save_token(token: str) -> Path:
+    return _save_secret('token', token)
 
 
 async def check_login(env: dict[str, str]) -> dict:
@@ -183,7 +193,9 @@ def register(client: str, home: Path, command: list[str], env: dict) -> str:
 
 def main(argv: list[str] | None = None):
     p = argparse.ArgumentParser(prog='bizloop-mcp-setup', description=__doc__.split('\n\n')[0])
-    p.add_argument('--username', help='CRM username or email (asked if left out)')
+    p.add_argument('--password', action='store_true',
+                   help='sign in with username and password instead of an access token')
+    p.add_argument('--username', help='CRM username or email, with --password (asked if left out)')
     p.add_argument('--url', default=DEFAULT_URL, help=f'CRM address (default {DEFAULT_URL})')
     p.add_argument('--ref', default='main', help='git branch or tag of the MCP to run (default main)')
     p.add_argument('--source', help=argparse.SUPPRESS)  # local path, for testing
@@ -194,10 +206,15 @@ def main(argv: list[str] | None = None):
     a = p.parse_args(argv)
 
     home = Path.home()
-    print('Bizloop CRM MCP setup. Your password is stored only on this computer.\n')
-    username = (a.username or input('CRM username or email: ')).strip()
-    password = getpass.getpass('CRM password (hidden): ')
-    env = {'BIZLOOP_USERNAME': username}
+    env = {}
+    if a.password:
+        print('Bizloop CRM MCP setup. Your password is stored only on this computer.\n')
+        env['BIZLOOP_USERNAME'] = (a.username or input('CRM username or email: ')).strip()
+        secret, secret_var = getpass.getpass('CRM password (hidden): '), 'BIZLOOP_PASSWORD'
+    else:
+        print('Bizloop CRM MCP setup. Create an access token in the CRM first: Profile → Access tokens → New token.\n'
+              'The token is stored only on this computer.\n')
+        secret, secret_var = getpass.getpass('Paste your access token (hidden): ').strip(), 'BIZLOOP_TOKEN'
     if a.url.rstrip('/') != DEFAULT_URL:
         env['BIZLOOP_URL'] = a.url.rstrip('/')
     if a.read_only:
@@ -206,7 +223,7 @@ def main(argv: list[str] | None = None):
     if not a.skip_check:
         print('Checking the login once...')
         try:
-            me = asyncio.run(check_login({**env, 'BIZLOOP_PASSWORD': password}))
+            me = asyncio.run(check_login({**env, secret_var: secret}))
         except (ConfigError, ApiError) as e:
             sys.exit(f'Login check failed, nothing was changed: {e}')
         except Exception as e:  # network
@@ -214,9 +231,13 @@ def main(argv: list[str] | None = None):
         who = ' '.join(filter(None, [me.get('first_name'), me.get('last_name')])) or me.get('username')
         print(f'OK: signed in as {who} ({me.get("role", "?")}).')
 
-    pw_file = save_password(password)
-    env['BIZLOOP_PASSWORD_FILE'] = str(pw_file)
-    print(f'Password saved to {pw_file} (only you can read it).\n')
+    if a.password:
+        saved = save_password(secret)
+        env['BIZLOOP_PASSWORD_FILE'] = str(saved)
+    else:
+        saved = save_token(secret)
+        env['BIZLOOP_TOKEN_FILE'] = str(saved)
+    print(f'Saved to {saved} (only you can read it).\n')
 
     print(f'Installing the server from {a.ref}...')
     command = [str(install(a.source or source(a.ref)))]

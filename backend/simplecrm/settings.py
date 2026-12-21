@@ -59,12 +59,14 @@ INSTALLED_APPS = [
     'notifications',
     'voice',
     'email_inbox',
+    'config',
 ]
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
     'whitenoise.middleware.WhiteNoiseMiddleware',
     'corsheaders.middleware.CorsMiddleware',
+    'config.middleware.ConfigVersionMiddleware',
     'django.middleware.gzip.GZipMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
@@ -75,6 +77,7 @@ MIDDLEWARE = [
 ]
 
 CORS_ALLOWED_ORIGINS = env_list('DJANGO_CORS_ALLOWED_ORIGINS', 'http://localhost:5173')
+CORS_EXPOSE_HEADERS = ['X-Config-Version', 'ETag']
 
 ROOT_URLCONF = 'simplecrm.urls'
 
@@ -135,6 +138,7 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 REST_FRAMEWORK = {
     'DEFAULT_SCHEMA_CLASS': 'drf_spectacular.openapi.AutoSchema',
     'DEFAULT_AUTHENTICATION_CLASSES': [
+        'core.authentication.PersonalAccessTokenAuthentication',  # first: supplies WWW-Authenticate (401 not 403)
         'core.authentication.SessionAwareJWTAuthentication',
     ],
     'DEFAULT_PERMISSION_CLASSES': [
@@ -188,6 +192,10 @@ SPECTACULAR_SETTINGS = {
     'SERVE_INCLUDE_SCHEMA': False,
     'SERVE_PERMISSIONS': ['rest_framework.permissions.IsAdminUser'] if not DEBUG else [],
 }
+
+# Configuration registry (spec 003 §7.1): how often a worker re-reads ConfigVersion. Tests check once an hour, so
+# the version query never shows up in query counts; registry tests override it to 0.
+CONFIG_VERSION_CHECK_INTERVAL = 3600.0 if TESTING else float(os.environ.get('CONFIG_VERSION_CHECK_INTERVAL', '1'))
 
 CACHES = {
     'default': {
