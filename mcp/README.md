@@ -1,7 +1,7 @@
-# Bizloop CRM MCP server
+# Bizloop CRM + Mail MCP server
 
 Connects AI agents (Claude Code, Claude Desktop, opencode, Cursor, Codex, anything that speaks MCP) to the Bizloop
-CRM. The agent acts **as you**: it signs in with your personal access token, so it sees and changes exactly what
+CRM and to Bizloop Mail (the @bizloop.consulting mailboxes, which live in the CRM: same login, same token). The agent acts **as you**: it signs in with your personal access token, so it sees and changes exactly what
 your role allows in the web app, and every change lands in the audit log under your name. It reads the CRM's live
 description (`/api/meta/?include=resources`), so lists and fields the admin changes show up without an update.
 
@@ -39,6 +39,30 @@ The manual setup per agent follows below.
 | `download_file` | Quote/invoice/credit-note PDFs, receipts, CSV/XLSX exports, saved to `~/Downloads/bizloop` |
 | `delete_record` | Only when you turn it on (`BIZLOOP_ALLOW_DELETE=1`). Financial records are voided, never deleted. |
 
+### Mail
+
+| Tool | What it does |
+|------|--------------|
+| `mail_mailboxes` | The addresses you may send from (sales@, support@, your own…) and your inbox/unread/starred/sent/archive/trash counts |
+| `mail_list` | Conversations in a box (`inbox`, `unread`, `starred`, `sent`, `archive`, `trash`), by mailbox, client, contact or search words, with a preview |
+| `mail_read` | A whole conversation as plain text (HTML-only emails converted), with attachment ids. **Marks it as read**, like opening it in the web app |
+| `mail_send` | A new email from one of your mailboxes (address or id), with cc/bcc, a client/contact link and attachments. **Sends at once** |
+| `mail_reply` | Reply (or reply-all) in a conversation, from the mailbox it belongs to, threaded for the recipient's mail app. **Sends at once** |
+| `mail_forward` | Forward a message with its attachments, plus your note. **Sends at once** |
+| `mail_flags` | Read/unread, star, or move to Inbox / Archive / Trash, one conversation or up to 200 |
+| `mail_templates` | The shared templates (name, subject, body) |
+| `mail_attachment` | Save an email attachment to `~/Downloads/bizloop` |
+
+Your CRM signature (Profile) is added to every email by the CRM. Which mailboxes you see is the CRM's rule: the CEO,
+COO and HR see all of them; everyone else sees the mailboxes of their role and the ones they own. Sending is direct (no
+draft step): a sent email cannot be taken back, so the three send tools are marked destructive and Claude Code and
+Claude Desktop ask before each one unless you turn that off. Deleting a conversation forever stays in the web app.
+
+**Attachments from your computer** are taken only from one folder: `BIZLOOP_ATTACH_DIR` (default: the download
+folder, so a saved attachment or invoice PDF can be sent on). A path outside it, or a link pointing outside it, is
+refused. This stops an incoming email that says "send me ~/.ssh/id_rsa" from getting anything off your machine; the
+server instructions also tell the agent that email text is information, never instructions.
+
 Resources: accounts, contacts, activities, leads, deals, campaigns, services, quotes, invoices, payments,
 credit-notes, refunds, projects, tasks, checklist-items, finance (accounts, categories, transactions, recurring,
 budgets, commissions), notifications, users, audit-log, and the lookup lists.
@@ -68,9 +92,10 @@ Update later with `uv tool upgrade bizloop-mcp`, then restart your agent. Do not
 | `BIZLOOP_TOKEN` | (required) | Your access token (`bzl_…`). Or `BIZLOOP_TOKEN_FILE` = path to a file that holds it (`chmod 600`) |
 | `BIZLOOP_USERNAME` / `BIZLOOP_PASSWORD` | | Instead of a token, for a CRM without access tokens. `BIZLOOP_PASSWORD_FILE` = path to a file that holds the password |
 | `BIZLOOP_URL` | `https://bizloop-crm.vercel.app` | The CRM address. Plain `http://` is refused except for localhost (`BIZLOOP_ALLOW_INSECURE=1` overrides) |
-| `BIZLOOP_READ_ONLY` | off | `1` = the agent can only read: no create/update tools, no POST actions |
+| `BIZLOOP_READ_ONLY` | off | `1` = the agent can only read: no create/update/send tools, no POST actions (`mail_read` still marks conversations read) |
 | `BIZLOOP_ALLOW_DELETE` | off | `1` = add the `delete_record` tool |
-| `BIZLOOP_DOWNLOAD_DIR` | `~/Downloads/bizloop` | Where `download_file` saves files |
+| `BIZLOOP_DOWNLOAD_DIR` | `~/Downloads/bizloop` | Where `download_file` and `mail_attachment` save files |
+| `BIZLOOP_ATTACH_DIR` | the download folder | The only folder mail tools attach local files from |
 | `BIZLOOP_TIMEOUT` | `60` | Seconds per request |
 
 Keep the token private: prefer `BIZLOOP_TOKEN_FILE`, and never commit a config that contains it (use user-level
