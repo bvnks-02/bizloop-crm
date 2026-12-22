@@ -1,7 +1,7 @@
 [project]
 name = "bizloop-mcp"
-version = "0.3.0"
-description = "MCP server for the Bizloop CRM: lets Claude, opencode and other MCP clients work with the CRM as you."
+version = "0.4.0"
+description = "MCP server for the Bizloop CRM and Bizloop Mail: lets Claude, opencode and other MCP clients work with the CRM and the @bizloop.consulting mailboxes as you."
 readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["mcp>=2.3,<3", "httpx>=0.27"]

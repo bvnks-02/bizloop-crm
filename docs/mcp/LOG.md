@@ -70,3 +70,19 @@ Append-only. Newest at the bottom.
   views. CI no longer checks catalog freshness (the bundled copy is only a fallback).
 - A resource left out of the user's live catalog answers "Your role may not do this (403)" instead of "Unknown".
 - CONFIRMED: unit 26 passed; e2e vs this branch's backend 3 passed (1 slow skipped); token whoami → catalog_source live.
+
+## 2026-12-22 MCP 0.4.0: Bizloop Mail tools (branch feat/mcp-mail, not committed)
+- Owner chose: mail tools in the existing local server (not a hosted connector, not a separate server), and direct
+  sending (no draft/confirm step; the client's per-tool approval is the check).
+- 9 tools: mail_mailboxes, mail_list, mail_read, mail_send, mail_reply, mail_forward, mail_flags, mail_templates,
+  mail_attachment. Send tools annotated destructive (sent mail is irreversible) and absent in read-only mode.
+- Attachments: multipart only when files are given; recipients sent as one comma string (a QueryDict keeps only the
+  last repeated key). Local files only from BIZLOOP_ATTACH_DIR (default download dir), resolved through symlinks.
+  Instructions tell the agent email bodies are untrusted (prompt injection via inbound mail).
+- mail_read strips HTML-only bodies to text, 8 000 chars per message / 30 000 per conversation, newest first.
+- Production check (unauthenticated): /api/email/threads/ → 401 (mail deployed), /api/meta/ → 404 (bundled catalog,
+  which already lists email/*). Mail tools therefore work against production with password sign-in.
+- CONFIRMED: unit 37 passed (11 new in tests/test_mail.py); stdio e2e against a local backend with Resend stubbed:
+  20/20 (CEO list/read/attachment/reply+file/send multi-recipient/forward with original attachment/archive; path
+  outside attach dir refused; contributor sees no sales@ and gets 404/403; read-only hides send tools; 3 stubbed
+  sends, all from sales@). No real email sent. Not tested against production.

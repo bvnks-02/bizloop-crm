@@ -36,6 +36,7 @@ class Settings:
     read_only: bool
     allow_delete: bool
     download_dir: Path
+    attach_dir: Path
     timeout: float
 
     @classmethod
@@ -61,6 +62,7 @@ class Settings:
         if not token and (not username or not password):
             raise ConfigError('Set BIZLOOP_TOKEN (or BIZLOOP_TOKEN_FILE) to an access token from the CRM (Profile → '
                               'Access tokens), or BIZLOOP_USERNAME and BIZLOOP_PASSWORD (or BIZLOOP_PASSWORD_FILE).')
+        download_dir = Path(env.get('BIZLOOP_DOWNLOAD_DIR') or '~/Downloads/bizloop').expanduser()
         return cls(
             base_url=url,
             username=username,
@@ -68,7 +70,10 @@ class Settings:
             token=token,
             read_only=_flag(env, 'BIZLOOP_READ_ONLY'),
             allow_delete=_flag(env, 'BIZLOOP_ALLOW_DELETE'),
-            download_dir=Path(env.get('BIZLOOP_DOWNLOAD_DIR') or '~/Downloads/bizloop').expanduser(),
+            download_dir=download_dir,
+            # Mail tools attach local files only from here, so an email cannot talk the agent into sending your
+            # token file or SSH keys. Defaults to the download folder (attachments you saved can be forwarded).
+            attach_dir=Path(env.get('BIZLOOP_ATTACH_DIR') or download_dir).expanduser(),
             timeout=float(env.get('BIZLOOP_TIMEOUT') or 60),
         )
 
@@ -162,17 +167,19 @@ class BizloopClient:
             await self._login()
 
     async def request(self, method: str, path: str, *, params: dict | None = None, json: Any = None,
-                      raw: bool = False) -> Any:
+                      raw: bool = False, data: dict | None = None, files: list | None = None) -> Any:
+        if files:  # multipart: form fields go in `data`, a JSON body cannot carry files
+            json = None
         if self.settings.token:  # personal access token: no login, no refresh
-            r = await self._http.request(method, path, params=params, json=json,
+            r = await self._http.request(method, path, params=params, json=json, data=data, files=files,
                                          headers={'Authorization': f'Bearer {self.settings.token}'})
         else:
             if self._access is None:
                 await self._renew(None)
             for attempt in (1, 2):
                 token = self._access
-                r = await self._http.request(method, path, params=params, json=json,
-                                             headers={'Authorization': f'Bearer {token}'})
+                r = await self._http.request(method, path, params=params, json=json, data=data,
+                                             files=files, headers={'Authorization': f'Bearer {token}'})
                 if r.status_code == 401 and attempt == 1:
                     await self._renew(token)
                     continue
