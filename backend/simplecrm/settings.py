@@ -232,3 +232,6 @@ USE_X_ACCEL_REDIRECT = env_bool('USE_X_ACCEL_REDIRECT', False)
 
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 RESEND_WEBHOOK_SECRET = os.environ.get('RESEND_WEBHOOK_SECRET', '')
+# Addresses the website's contact form sends from: their Reply-To is the visitor, who becomes the sender in the inbox.
+WEBSITE_FORM_SENDERS = [a.strip().lower() for a in
+                        os.environ.get('WEBSITE_FORM_SENDERS', 'site@bizloop.consulting').split(',') if a.strip()]

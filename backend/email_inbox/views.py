@@ -5,6 +5,8 @@ import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse
@@ -350,6 +352,22 @@ def find_thread(address, sender, header_ids, subject):
     return None
 
 
+def website_visitor(name, address, full, headers, subject):
+    """The website's contact form writes from its own address with the visitor as Reply-To. Treat the visitor as the sender,
+    so the inbox shows them, replies reach them and their CRM contact is matched. Any other sender is returned unchanged."""
+    if address not in settings.WEBSITE_FORM_SENDERS:
+        return name, address
+    reply_to = full.get('reply_to') or headers.get('reply-to') or ''
+    if isinstance(reply_to, (list, tuple)):
+        reply_to = reply_to[0] if reply_to else ''
+    visitor_name, visitor = parseaddr(reply_to)
+    try:
+        validate_email(visitor)
+    except ValidationError:
+        return name, address
+    return (visitor_name or subject.removeprefix('Site web :').strip())[:200], visitor.lower()
+
+
 class ResendWebhookView(APIView):
     """Receives Resend's `email.received` event. Verified by Svix signature, not auth tokens."""
 
@@ -390,6 +408,7 @@ class ResendWebhookView(APIView):
         from_name, from_address = parseaddr(headers.get('from') or full.get('from') or '')
         from_address = (from_address or full.get('from') or '').lower()
         subject = full.get('subject') or ''
+        from_name, from_address = website_visitor(from_name, from_address, full, headers, subject)
         message_id = full.get('message_id') or headers.get('message-id') or ''
         in_reply_to = headers.get('in-reply-to') or ''
         header_ids = [i for i in [in_reply_to, *str(headers.get('references') or '').split()] if i]

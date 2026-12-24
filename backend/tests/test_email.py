@@ -253,6 +253,29 @@ class WebmailTests(BizloopTestCase):
         self.receive('em_seed', inbound(**over))
         return EmailThread.objects.get()
 
+    def test_reply_to_a_website_enquiry_reaches_the_visitor(self):
+        contact = Contact.objects.create(first_name='Amina', email='amina@example.com')
+        self.receive('em_site', inbound(**{'from': 'site@bizloop.consulting', 'reply_to': ['Amina@example.com'],
+                                           'subject': 'Site web : Amina Haddad (Exemple SARL)',
+                                           'headers': {'from': 'Site Bizloop <site@bizloop.consulting>'}}))
+        msg = EmailMessage.objects.get()
+        self.assertEqual((msg.from_address, msg.from_name), ('amina@example.com', 'Amina Haddad (Exemple SARL)'))
+        self.assertEqual(msg.thread.contact, contact)
+        self.as_(Role.SALES)
+        with patch('email_inbox.views.services.send_email', return_value={'id': 'out-1'}) as send:
+            r = self.client.post(f'/api/email/threads/{msg.thread_id}/reply/', {'body': 'Bonjour'}, format='json')
+        self.assertEqual(r.status_code, 201, r.data)
+        self.assertEqual(send.call_args.kwargs['to'], ['amina@example.com'])
+
+    def test_website_enquiry_without_a_valid_reply_to_keeps_its_sender(self):
+        self.receive('em_site', inbound(**{'from': 'site@bizloop.consulting', 'reply_to': ['nonsense'],
+                                           'headers': {'from': 'Site Bizloop <site@bizloop.consulting>'}}))
+        self.assertEqual(EmailMessage.objects.get().from_address, 'site@bizloop.consulting')
+
+    def test_reply_to_from_any_other_sender_does_not_change_the_sender(self):
+        self.receive('em_other', inbound(reply_to=['someone-else@example.com']))
+        self.assertEqual(EmailMessage.objects.get().from_address, 'client@example.com')
+
     def test_reply_to_our_email_joins_the_same_thread_by_subject_and_sender(self):
         self.as_(Role.SALES)
         with patch('email_inbox.views.services.send_email', return_value={'id': 'out-1'}):
