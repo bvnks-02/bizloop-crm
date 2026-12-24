@@ -24,7 +24,7 @@ from core.roles import FULL_ACCESS_ROLES, role_of
 from notifications.models import Notification
 from notifications.service import notify
 
-from . import services
+from . import rendering, services
 from .matching import match_contact_account
 from .models import EmailAddress, EmailAttachment, EmailMessage, EmailTemplate, EmailThread, normalize_subject
 from .permissions import (EmailAddressPermission, EmailPermission, EmailTemplatePermission, scope_email_threads,
@@ -52,7 +52,8 @@ class SendFailed(Exception):
 
 
 def send(**kwargs):
-    """services.send_email, with Resend's refusal turned into a message the person can act on."""
+    """services.send_email in the Bizloop template, with Resend's refusal turned into a message the person can act on."""
+    kwargs['html'] = kwargs.get('html') or rendering.render(kwargs['text'])
     try:
         return services.send_email(**kwargs)
     except requests.HTTPError as e:
@@ -85,6 +86,20 @@ def store_message(*, thread, direction, from_address, to, subject, body, cc=(), 
                               content_type=_guess_type(name))
         att.file.save(name, ContentFile(data), save=True)
     return message
+
+
+def deliver(*, user, address, to, subject, body, html=None, cc=(), bcc=(), files=(), headers=None, contact=None, account=None):
+    """Send a new email and store its conversation. Returns (thread, message)."""
+    result = send(from_address=address.address, to=to, cc=cc, bcc=bcc, subject=subject, text=body, html=html,
+                  headers=headers, attachments=files)
+    if not contact and not account:
+        contact, account = match_contact_account(to[0])
+    with transaction.atomic():
+        thread = EmailThread.objects.create(address=address, subject=subject, last_message_at=timezone.now(),
+                                            contact=contact, account=account)
+        message = store_message(thread=thread, direction=OUT, from_address=address.address, to=to, cc=cc, bcc=bcc,
+                                subject=subject, body=body, files=files, user=user, resend_id=result.get('id', ''))
+    return thread, message
 
 
 def _guess_type(name):

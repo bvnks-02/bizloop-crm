@@ -133,3 +133,63 @@ class EmailTemplate(models.Model):
 
     def __str__(self):
         return self.name
+
+
+class DraftBatch(models.Model):
+    """One use of the email writer: a prompt, a sender address and the people to write to. Private to whoever made it."""
+
+    class Kind(models.TextChoices):
+        LETTER = 'LETTER', 'Letter'
+        DOCUMENT = 'DOCUMENT', 'Document'
+
+    prompt = models.TextField(max_length=4000)
+    kind = models.CharField(max_length=10, choices=Kind.choices, default=Kind.LETTER)
+    # Prospecting mail carries an unsubscribe link and never goes to someone who opted out.
+    is_prospecting = models.BooleanField(default=False)
+    address = models.ForeignKey(EmailAddress, related_name='draft_batches', on_delete=models.CASCADE)
+    created_by = models.ForeignKey(settings.AUTH_USER_MODEL, related_name='draft_batches', on_delete=models.CASCADE)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return self.prompt[:60]
+
+
+class EmailDraft(models.Model):
+    class Status(models.TextChoices):
+        PENDING = 'PENDING', 'To write'
+        READY = 'READY', 'Ready'
+        REVIEW = 'REVIEW', 'To review'
+        SKIPPED = 'SKIPPED', 'Skipped'
+        SENDING = 'SENDING', 'Sending'
+        SENT = 'SENT', 'Sent'
+
+    batch = models.ForeignKey(DraftBatch, related_name='drafts', on_delete=models.CASCADE)
+    to_address = models.EmailField()
+    data = models.JSONField(default=dict, blank=True)  # what the AI may use; never contains to_address
+    contact = models.ForeignKey('crmapp.Contact', related_name='email_drafts', on_delete=models.SET_NULL, null=True, blank=True)
+    status = models.CharField(max_length=10, choices=Status.choices, default=Status.PENDING, db_index=True)
+    subject = models.CharField(max_length=255, blank=True, default='')
+    body = models.TextField(blank=True, default='')
+    facts = models.JSONField(default=list, blank=True)
+    # Why a person should look: codes (INVENTS, OFF_PROMPT, NOT_CONCERNED, UNCHECKED) and what the writer found missing.
+    flags = models.JSONField(default=list, blank=True)
+    missing = models.JSONField(default=list, blank=True)
+    edited = models.BooleanField(default=False)
+    thread = models.ForeignKey(EmailThread, related_name='drafts', on_delete=models.SET_NULL, null=True, blank=True)
+
+    class Meta:
+        ordering = ['id']
+        constraints = [models.UniqueConstraint(fields=['batch', 'to_address'], name='one_draft_per_person_per_batch')]
+
+
+class EmailOptOut(models.Model):
+    """Someone who used the unsubscribe link: prospecting emails skip them for good."""
+
+    address = models.EmailField(unique=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return self.address

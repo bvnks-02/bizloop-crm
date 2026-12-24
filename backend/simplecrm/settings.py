@@ -232,6 +232,14 @@ USE_X_ACCEL_REDIRECT = env_bool('USE_X_ACCEL_REDIRECT', False)
 
 RESEND_API_KEY = os.environ.get('RESEND_API_KEY', '')
 RESEND_WEBHOOK_SECRET = os.environ.get('RESEND_WEBHOOK_SECRET', '')
+# Public address of the mailbox: logos and unsubscribe links in outgoing emails.
+MAIL_PUBLIC_URL = os.environ.get('MAIL_PUBLIC_URL', 'https://mail.bizloop.consulting').rstrip('/')
+# Email writer: a text model writes, a decision model sorts and checks. Off until AI_API_KEY is set.
+AI_API_KEY = os.environ.get('AI_API_KEY', '')
+AI_WRITER_URL = os.environ.get('AI_WRITER_URL', 'https://opencode.ai/inference/go/v1/chat/completions')
+AI_WRITER_MODEL = os.environ.get('AI_WRITER_MODEL', 'gemini-4-argon')
+AI_DECISION_URL = os.environ.get('AI_DECISION_URL', 'https://opencode.ai/inference/go/systemone/v1/systemone')
+AI_DECISION_MODEL = os.environ.get('AI_DECISION_MODEL', 'gemini-decision-2')
 # Addresses the website's contact form sends from: their Reply-To is the visitor, who becomes the sender in the inbox.
 WEBSITE_FORM_SENDERS = [a.strip().lower() for a in
                         os.environ.get('WEBSITE_FORM_SENDERS', 'site@bizloop.consulting').split(',') if a.strip()]

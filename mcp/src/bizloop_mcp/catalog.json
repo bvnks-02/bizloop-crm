@@ -996,6 +996,173 @@
    "ordering": [],
    "search": []
   },
+  "email/draft-batches": {
+   "actions": {},
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "address": {
+     "required": true,
+     "type": "integer"
+    },
+    "contacts": {
+     "type": "array<integer>"
+    },
+    "created_at": {
+     "read_only": true,
+     "type": "string(date-time)"
+    },
+    "drafts": {
+     "items": {
+      "body": {
+       "type": "string"
+      },
+      "subject": {
+       "max_length": 255,
+       "type": "string"
+      }
+     },
+     "read_only": true,
+     "type": "array"
+    },
+    "from_address": {
+     "read_only": true,
+     "type": "string"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "is_prospecting": {
+     "type": "boolean"
+    },
+    "kind": {
+     "enum": [
+      "LETTER",
+      "DOCUMENT"
+     ],
+     "type": "enum"
+    },
+    "prompt": {
+     "max_length": 4000,
+     "required": true,
+     "type": "string"
+    },
+    "skipped_opt_outs": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "table": {
+     "max_length": 200000,
+     "type": "string"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "list",
+    "create",
+    "retrieve",
+    "delete"
+   ],
+   "ordering": [],
+   "search": []
+  },
+  "email/drafts": {
+   "actions": {
+    "preview": {
+     "detail": true,
+     "methods": [
+      "GET"
+     ]
+    },
+    "send": {
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "skip": {
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    },
+    "write": {
+     "description": "Sort, write and check one draft. `force` writes even when the person doesn't seem concerned.",
+     "detail": true,
+     "methods": [
+      "POST"
+     ]
+    }
+   },
+   "description": "",
+   "extra_filters": {},
+   "fields": {
+    "batch": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "body": {
+     "type": "string"
+    },
+    "data": {
+     "read_only": true,
+     "type": "any"
+    },
+    "edited": {
+     "read_only": true,
+     "type": "boolean"
+    },
+    "facts": {
+     "read_only": true,
+     "type": "any"
+    },
+    "flags": {
+     "read_only": true,
+     "type": "any"
+    },
+    "id": {
+     "read_only": true,
+     "type": "integer"
+    },
+    "missing": {
+     "read_only": true,
+     "type": "any"
+    },
+    "status": {
+     "enum": [
+      "PENDING",
+      "READY",
+      "REVIEW",
+      "SKIPPED",
+      "SENDING",
+      "SENT"
+     ],
+     "read_only": true,
+     "type": "enum"
+    },
+    "subject": {
+     "max_length": 255,
+     "type": "string"
+    },
+    "thread": {
+     "nullable": true,
+     "read_only": true,
+     "type": "integer"
+    },
+    "to_address": {
+     "read_only": true,
+     "type": "string(email)"
+    }
+   },
+   "filters": [],
+   "operations": [
+    "retrieve",
+    "update"
+   ],
+   "ordering": [],
+   "search": []
+  },
   "email/templates": {
    "actions": {},
    "description": "",

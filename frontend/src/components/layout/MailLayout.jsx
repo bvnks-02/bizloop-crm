@@ -1,4 +1,4 @@
-import { LogOut, Moon, Settings, Sun } from 'lucide-react';
+import { LogOut, Moon, Settings, Sparkles, Sun } from 'lucide-react';
 import { Suspense, useEffect, useState } from 'react';
 import { Link, Outlet, useNavigate } from 'react-router-dom';
 import { api } from '../../lib/api';
@@ -32,6 +32,7 @@ export default function MailLayout() {
       <header className="flex h-14 items-center gap-3 border-b border-ink-100 bg-white px-4 dark:border-ink-800 dark:bg-ink-900">
         <Link to="/inbox" aria-label="Bizloop Mail"><Logo product="Mail" /></Link>
         <div className="ms-auto flex items-center gap-1">
+          <Link to="/write" className="me-1 inline-flex h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-brand hover:bg-ink-100 dark:hover:bg-ink-800"><Sparkles size={16} /><span className="hidden sm:inline">{t('Write emails')}</span><span className="sr-only sm:hidden">{t('Write emails')}</span></Link>
           <IconButton icon={dark ? Sun : Moon} label={t('Dark mode')} onClick={toggleDark} />
           <IconButton icon={Settings} label={t('Settings')} onClick={() => navigate('/settings')} />
           <div className="relative">

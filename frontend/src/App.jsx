@@ -25,6 +25,7 @@ const Services = lazy(() => import('./pages/sales/Services'));
 const Documents = lazy(() => import('./pages/sales/Documents'));
 const DocumentDetail = lazy(() => import('./pages/sales/DocumentDetail'));
 const Mail = lazy(() => import('./pages/email/Mail'));
+const Writer = lazy(() => import('./pages/email/Writer'));
 const MailSettings = lazy(() => import('./pages/email/MailSettings'));
 const Projects = lazy(() => import('./pages/delivery/Projects'));
 const ProjectDetail = lazy(() => import('./pages/delivery/ProjectDetail'));
@@ -66,6 +67,8 @@ function MailApp() {
             <Route index element={<Navigate to="/inbox" replace />} />
             <Route path="inbox" element={<Mail />} />
             <Route path="inbox/:id" element={<Mail />} />
+            <Route path="write" element={<Writer />} />
+            <Route path="write/:id" element={<Writer />} />
             <Route path="settings" element={<MailSettings />} />
             <Route path="*" element={<Navigate to="/inbox" replace />} />
           </Route>
@@ -100,6 +103,8 @@ export default function App() {
             <Route path="services" element={<Services />} />
             <Route path="inbox" element={<Mail />} />
             <Route path="inbox/:id" element={<Mail />} />
+            <Route path="write" element={<Writer />} />
+            <Route path="write/:id" element={<Writer />} />
             <Route path="quotes" element={<Gate perm="billing"><Documents kind="quotes" /></Gate>} />
             <Route path="quotes/:id" element={<Gate perm="billing"><DocumentDetail kind="quotes" /></Gate>} />
             <Route path="invoices" element={<Gate perm="billing"><Documents kind="invoices" /></Gate>} />
