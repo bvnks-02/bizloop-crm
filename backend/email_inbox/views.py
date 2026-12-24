@@ -5,6 +5,8 @@ import requests
 from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.files.base import ContentFile
+from django.core.exceptions import ValidationError
+from django.core.validators import validate_email
 from django.db import transaction
 from django.db.models import Count, Q
 from django.http import FileResponse, HttpResponse
@@ -22,7 +24,7 @@ from core.roles import FULL_ACCESS_ROLES, role_of
 from notifications.models import Notification
 from notifications.service import notify
 
-from . import services
+from . import rendering, services
 from .matching import match_contact_account
 from .models import EmailAddress, EmailAttachment, EmailMessage, EmailTemplate, EmailThread, normalize_subject
 from .permissions import (EmailAddressPermission, EmailPermission, EmailTemplatePermission, scope_email_threads,
@@ -50,7 +52,8 @@ class SendFailed(Exception):
 
 
 def send(**kwargs):
-    """services.send_email, with Resend's refusal turned into a message the person can act on."""
+    """services.send_email in the Bizloop template, with Resend's refusal turned into a message the person can act on."""
+    kwargs['html'] = kwargs.get('html') or rendering.render(kwargs['text'])
     try:
         return services.send_email(**kwargs)
     except requests.HTTPError as e:
@@ -83,6 +86,20 @@ def store_message(*, thread, direction, from_address, to, subject, body, cc=(), 
                               content_type=_guess_type(name))
         att.file.save(name, ContentFile(data), save=True)
     return message
+
+
+def deliver(*, user, address, to, subject, body, html=None, cc=(), bcc=(), files=(), headers=None, contact=None, account=None):
+    """Send a new email and store its conversation. Returns (thread, message)."""
+    result = send(from_address=address.address, to=to, cc=cc, bcc=bcc, subject=subject, text=body, html=html,
+                  headers=headers, attachments=files)
+    if not contact and not account:
+        contact, account = match_contact_account(to[0])
+    with transaction.atomic():
+        thread = EmailThread.objects.create(address=address, subject=subject, last_message_at=timezone.now(),
+                                            contact=contact, account=account)
+        message = store_message(thread=thread, direction=OUT, from_address=address.address, to=to, cc=cc, bcc=bcc,
+                                subject=subject, body=body, files=files, user=user, resend_id=result.get('id', ''))
+    return thread, message
 
 
 def _guess_type(name):
@@ -350,6 +367,22 @@ def find_thread(address, sender, header_ids, subject):
     return None
 
 
+def website_visitor(name, address, full, headers, subject):
+    """The website's contact form writes from its own address with the visitor as Reply-To. Treat the visitor as the sender,
+    so the inbox shows them, replies reach them and their CRM contact is matched. Any other sender is returned unchanged."""
+    if address not in settings.WEBSITE_FORM_SENDERS:
+        return name, address
+    reply_to = full.get('reply_to') or headers.get('reply-to') or ''
+    if isinstance(reply_to, (list, tuple)):
+        reply_to = reply_to[0] if reply_to else ''
+    visitor_name, visitor = parseaddr(reply_to)
+    try:
+        validate_email(visitor)
+    except ValidationError:
+        return name, address
+    return (visitor_name or subject.removeprefix('Site web :').strip())[:200], visitor.lower()
+
+
 class ResendWebhookView(APIView):
     """Receives Resend's `email.received` event. Verified by Svix signature, not auth tokens."""
 
@@ -390,6 +423,7 @@ class ResendWebhookView(APIView):
         from_name, from_address = parseaddr(headers.get('from') or full.get('from') or '')
         from_address = (from_address or full.get('from') or '').lower()
         subject = full.get('subject') or ''
+        from_name, from_address = website_visitor(from_name, from_address, full, headers, subject)
         message_id = full.get('message_id') or headers.get('message-id') or ''
         in_reply_to = headers.get('in-reply-to') or ''
         header_ids = [i for i in [in_reply_to, *str(headers.get('references') or '').split()] if i]
